@@ -15,7 +15,7 @@ Juego en tercera persona sobre el mapa real. Es una web estática: no hay que co
 
 ## Jugadores, chat y voz
 - `net.js`: los jugadores se comunican a través de dos repetidores públicos MQTT (HiveMQ y EMQX), gratis y sin cuenta. Funciona en cualquier red y nadie ve la IP de los demás. Son servicios pensados para pruebas, sin garantías: para abrirlo al público hace falta un servidor propio.
-- Coinciden los jugadores a unos 5 km en el mapa y en el mismo grupo de edad (16-17 o 18+, según lo que declaren).
+- Coinciden los jugadores a unos 5 km en el mapa. No se pregunta la edad.
 - Chat y voz solo funcionan cuando los dos han aceptado y están a menos de 300 m. Van cifrados de persona a persona (ECDH + AES-GCM). La posición del avatar la puede leer cualquiera que entre en la zona.
 - Se puede bloquear a alguien; el bloqueo se guarda en el navegador. No hay moderación ni denuncias.
 - `?ir=longitud,latitud` abre el juego en ese punto: es el enlace de invitación.

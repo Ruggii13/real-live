@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Real Live es el prototipo jugable de un juego móvil en tercera persona sobre el mapa real de ciudades españolas, al estilo de Pokémon GO. Un avatar pequeño se mueve con joystick por las calles reales de un mapa oscuro, con un límite de 5 km. Incluye misiones diarias, monedas, tienda de ropa y coches, vecinos simulados, y chat y voz con otros jugadores conectados.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="intro">
 <div id="map" aria-label="Mapa de la ciudad en 3D"></div>
@@ -38,13 +38,14 @@
 
 <section id="start" class="sheet open">
   <h1>Real Live</h1>
-  <p>Tu avatar, en las calles de verdad.</p>
-  <input id="name" maxlength="16" autocomplete="off" placeholder="Nombre de tu avatar" aria-label="Nombre de tu avatar">
-  <span class="lab">Dónde empiezas</span>
-  <div id="spain"></div><p class="note" id="where"></p>
-  <button id="gps" type="button" class="line" hidden>Usar mi ubicación</button>
-  <div id="age" role="radiogroup" aria-label="Tu edad"><label><input type="radio" name="age" id="teen"> 16 o 17 años</label><label><input type="radio" name="age" id="adult"> 18 o más</label></div>
-  <p class="note">Solo coincides con jugadores de tu mismo grupo de edad. Los demás ven tu nombre y tu avatar, nunca tu ubicación real.</p>
+  <p>Ponte un nombre y elige tu avatar.</p>
+  <input id="name" maxlength="16" autocomplete="off" placeholder="Tu nombre" aria-label="Nombre de tu avatar">
+  <span class="lab">Hombre</span><div id="men" class="pre"></div>
+  <span class="lab">Mujer</span><div id="women" class="pre"></div>
+  <span class="lab">Permisos</span>
+  <button id="gps" type="button" class="perm"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.500-7-11.500a7 7 0 0114 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span>Ubicación<small>Para empezar cerca de ti. Nadie ve dónde estás.</small></span><b>Permitir</b></button>
+  <button id="micb" type="button" class="perm"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Micrófono<small>Solo se te oye mientras mantienes pulsado Hablar.</small></span><b>Permitir</b></button>
+  <div id="pick" hidden><span class="lab">Elige dónde empezar</span><div id="spain"></div><p class="note" id="where"></p></div>
   <button id="play" type="button" class="main">Entrar a jugar</button>
 </section>
 
@@ -70,6 +71,6 @@
 <div id="ovbar"><b>Tu zona de juego</b><button type="button" id="ovclose" class="main">Volver a la calle</button></div>
 <div id="attr">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://openmaptiles.org/">OpenMapTiles</a></div>
 <script src="lib/maplibre-gl.js"></script>
-<script type="module" src="game.js?v=4"></script>
+<script type="module" src="game.js?v=5"></script>
 </body>
 </html>

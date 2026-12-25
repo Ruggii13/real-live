@@ -96,7 +96,6 @@ input{width:100%;height:48px;border:2px solid var(--edge);border-radius:14px;pad
 #spain button::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--coral);border:3px solid var(--deep);box-shadow:0 0 0 2px var(--coral)}
 #spain button.on::before{background:var(--ink);box-shadow:0 0 0 4px var(--ink)}#spain .pin{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--deep);box-shadow:0 0 0 2px var(--ink);pointer-events:none}
 [hidden]{display:none!important}
-#age{display:flex;gap:18px}#age label{display:flex;align-items:center;gap:9px;min-height:44px;font-size:16px}#age input{width:24px;height:24px;accent-color:var(--coral)}
 input[type=range]{padding:0;border:0;accent-color:var(--coral)}
 
 #who{top:calc(70px + var(--t));left:12px;display:flex;align-items:center;gap:7px;height:44px;padding:0 13px;border-radius:15px;background:var(--paper);border:1px solid var(--edge);font-size:16px}#who svg{width:22px;height:22px}#who.some{background:var(--sea);color:var(--deep)}
@@ -105,3 +104,5 @@ input[type=range]{padding:0;border:0;accent-color:var(--coral)}
 #ask div{display:flex;gap:8px;margin-top:10px}#ask button{flex:1;border-radius:13px;font-weight:800;min-height:46px;font-size:15px;padding:0 8px}#ask button:not(.main){background:var(--soft)}
 #plist{overflow-y:auto;touch-action:pan-y}.tag.peer>span{background:var(--ink);color:var(--deep)}
 #emotes #mute{margin-left:auto}
+.pre{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pre button{background:var(--soft);border:3px solid transparent;border-radius:16px;padding:0;aspect-ratio:.8;overflow:hidden;min-height:0}.pre img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}.pre .on{border-color:var(--sun);background:var(--edge)}
+.perm{display:flex;align-items:center;gap:12px;text-align:left;background:var(--soft);border-radius:16px;padding:10px 14px}.perm svg{flex:none;width:24px;height:24px}.perm span{flex:1;font-weight:800}.perm small{display:block;font-size:13px;font-weight:600;color:#9fc0dc}.perm b{font-size:14px;color:var(--sun)}.perm.ok b{color:var(--sea)}

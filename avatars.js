@@ -24,23 +24,27 @@ export function shadow(r) {
   m.rotation.x = -Math.PI / 2; m.position.y = .06; m.scale.setScalar(r); return m;
 }
 
-// look: {skin,hair,style,shirt,pants,hat,extra}
+// look: {body,skin,hair,style,shirt,pants,hat,extra}; body: 0 hombre, 1 mujer, 2 hombre con barba
 export function person(look) {
   const root = new T.Group(), rig = new T.Group(), body = new T.Group(); rig.scale.set(.86, 1.02, .9); rig.add(body); root.add(rig);
   const skin = mat(SKIN[look.skin] || SKIN[1]), hair = mat(HAIR[look.hair] || HAIR[0]);
   const suit = look.shirt === 'traje', shirt = mat(suit ? '#2a2348' : look.shirt === 'rayas' ? '#ffffff' : look.shirt || '#f2553d');
   const pants = mat(suit ? '#2a2348' : look.pants || '#284b8f'), shoe = mat('#ffffff'), dark = mat('#2b1a17');
+  const fem = look.body === 1, lip = mat('#b8434f');
   const limb = (x, y, len, r, m, end, em) => { const j = new T.Group(); j.position.set(x, y, 0); add(j, cap(r, len), m, 0, -len / 2 - r * .4, 0); add(j, end, em, 0, -len - r * 1.1, end === sph(.085) ? 0 : .05); body.add(j); return j; };
   const lL = limb(-.12, .72, .46, .1, pants, box(.19, .13, .36), shoe), lR = limb(.12, .72, .46, .1, pants, box(.19, .13, .36), shoe);
-  const torso = add(body, g('torso', () => new T.LatheGeometry([[0, .61], [.236, .61], [.238, .68], [.222, .85], [.24, 1.05], [.275, 1.22], [.26, 1.33], [.17, 1.4], [.08, 1.43], [0, 1.43]].map(q => new T.Vector2(...q)), 28)), shirt); torso.scale.set(1.08, 1, .72);
+  const torso = add(body, fem ? g('torsoF', () => new T.LatheGeometry([[0, .61], [.236, .61], [.244, .68], [.19, .9], [.205, 1.04], [.236, 1.15], [.225, 1.28], [.15, 1.39], [.07, 1.43], [0, 1.43]].map(q => new T.Vector2(...q)), 28)) : g('torso', () => new T.LatheGeometry([[0, .61], [.236, .61], [.238, .68], [.222, .85], [.24, 1.05], [.275, 1.22], [.26, 1.33], [.17, 1.4], [.08, 1.43], [0, 1.43]].map(q => new T.Vector2(...q)), 28)), shirt); torso.scale.set(fem ? 1.04 : 1.08, 1, .72);
   const hip = add(body, sph(.23), pants, 0, .68, 0); hip.scale.set(1.0, .62, .7);
-  if (look.shirt === 'rayas') for (const y of [.86, 1.02, 1.18]) { const s = add(body, cyl(.29, .28, .06), mat('#0f8fb3'), 0, y, 0); s.scale.set(y < 1 ? .88 : 1.03, 1, .72); }
+  if (look.shirt === 'rayas') for (const y of [.86, 1.02, 1.18]) { const s = add(body, cyl(.29, .28, .06), mat('#0f8fb3'), 0, y, 0); s.scale.set((y < 1 ? .88 : 1.03) * (fem ? (y < .9 ? .82 : .86) : 1), 1, .72); }
   if (suit) { add(body, box(.2, .34, .06), mat('#fff'), 0, 1.14, .21); add(body, box(.07, .3, .05), mat('#f2553d'), 0, 1.12, .25); }
-  const aL = limb(-.33, 1.3, .42, .075, shirt, sph(.085), skin), aR = limb(.33, 1.3, .42, .075, shirt, sph(.085), skin);
+  const ax = fem ? .285 : .33, ar = fem ? .064 : .075, aL = limb(-ax, fem ? 1.27 : 1.3, .42, ar, shirt, sph(.085), skin), aR = limb(ax, fem ? 1.27 : 1.3, .42, ar, shirt, sph(.085), skin);
   const head = new T.Group(); head.position.y = 1.47; head.scale.set(.52, .58, .55); body.add(head); add(body, cyl(.09, .1, .16), skin, 0, 1.47, 0);
   add(head, sph(.36), skin, 0, .3, 0);
   for (const x of [-.13, .13]) { const e = add(head, sph(.05), dark, x, .32, .325); e.scale.set(.85, 1.35, .5); }
   const nose = add(head, sph(.05), skin, 0, .25, .36); nose.scale.setScalar(.8);
+  for (const x of [-.13, .13]) { const b = add(head, box(.11, .022, .03), hair, x, .44, .31); b.rotation.z = x > 0 ? -.1 : .1; }
+  if (fem) { const m = add(head, sph(.05), lip, 0, .135, .315); m.scale.set(1.15, .42, .5); for (const x of [-.13, .13]) { const l = add(head, box(.1, .02, .03), dark, x * 1.1, .385, .335); l.rotation.z = x > 0 ? .12 : -.12; } }
+  if (look.body === 2) { const b = add(head, g('barba', () => new T.SphereGeometry(.375, 24, 12, 0, 6.2832, 1.92, 1.2)), hair, 0, .3, .012); b.scale.set(.98, 1.03, 1); }
   const top = add(head, g('hc', () => new T.SphereGeometry(.39, 24, 14, 0, 6.2832, 0, 1.45)), hair, 0, .32, -.025); top.rotation.x = -.28;
   if (look.style === 1) { const l = add(head, sph(.36), hair, 0, .12, -.13); l.scale.set(1.02, 1.15, .72); }
   if (look.style === 2) add(head, sph(.17), hair, 0, .72, -.1);

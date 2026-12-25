@@ -1,6 +1,6 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=4';
-import { Streets, ROADW, nearestTown } from './streets.js?v=4';
-import { Net } from './net.js?v=4';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=5';
+import { Streets, ROADW, nearestTown } from './streets.js?v=5';
+import { Net } from './net.js?v=5';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -18,11 +18,15 @@ const HATS = [['', 'Sin nada', 0], ['gorra', 'Gorra', 80], ['cordobes', 'Cordob�
 const EXTRA = [['', 'Sin nada', 0], ['gafas', 'Gafas de sol', 90], ['mochila', 'Mochila', 110]];
 const CARS = [['', 'A pie', 0], ['patinete', 'Patinete', 300], ['utilitario', 'Utilitario', 700], ['suv', 'Todoterreno', 1400], ['deportivo', 'Deportivo', 2600]];
 const SHOP = { Aspecto: null, Camisetas: ['shirt', SHIRTS], Pantalones: ['pants', PANTS], Cabeza: ['hat', HATS], Extras: ['extra', EXTRA], Vehículos: ['car', CARS] };
-const LOOK0 = { skin: 1, hair: 0, style: 0, shirt: '#f2553d', pants: '#284b8f', hat: '', extra: '' };
+const LOOK0 = { body: 0, skin: 1, hair: 0, style: 0, shirt: '#f2553d', pants: '#284b8f', hat: '', extra: '' };
+
+// Avatares para elegir al entrar: 4 hombres y 4 mujeres
+const PRESETS = [['Hombre 1', { body: 0, skin: 1, hair: 0, style: 0, shirt: '#f2553d', pants: '#284b8f' }], ['Hombre 2', { body: 2, skin: 0, hair: 2, style: 0, shirt: '#2f8f63', pants: '#3a1238' }], ['Hombre 3', { body: 0, skin: 3, hair: 0, style: 3, shirt: '#ffd23f', pants: '#284b8f' }], ['Hombre 4', { body: 2, skin: 2, hair: 0, style: 0, shirt: '#0f8fb3', pants: '#d8b48a' }],
+  ['Mujer 1', { body: 1, skin: 1, hair: 1, style: 1, shirt: '#0f8fb3', pants: '#284b8f' }], ['Mujer 2', { body: 1, skin: 0, hair: 3, style: 2, shirt: '#f2553d', pants: '#3a1238' }], ['Mujer 3', { body: 1, skin: 4, hair: 0, style: 3, shirt: '#ffd23f', pants: '#c23a6b' }], ['Mujer 4', { body: 1, skin: 2, hair: 0, style: 1, shirt: '#2f8f63', pants: '#d8b48a' }]].map(([n, l]) => [n, { ...LOOK0, ...l }]);
 
 // ---------- Partida guardada en este navegador ----------
 const KEY = 'real-live:v1';
-let S = { name: '', look: { ...LOOK0 }, owned: [], coins: 150, car: '', riding: false, streak: 0, last: '', day: null, home: null, city: 'madrid', pos: null, radius: 5, age: '', blocked: [], off: null };
+let S = { name: '', look: { ...LOOK0 }, owned: [], coins: 150, car: '', riding: false, streak: 0, last: '', day: null, home: null, city: 'madrid', pos: null, radius: 5, pre: -1, blocked: [], off: null };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 if (S.home?.name === 'Tu ubicación') S.home = S.pos = null;   // versiones anteriores guardaban el punto exacto del GPS
 if (!Array.isArray(S.blocked)) S.blocked = [];
@@ -212,13 +216,12 @@ function botAnswer(b, t) {
 // ---------- Otros jugadores conectados ----------
 let net = null, peers = new Map(), netT = 0, zoneT = 0; const friends = new Map();   // friends: id -> 'pedido', 'recibido' o 'si'
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = v => Number.isFinite(v) ? v : 0;
-const cleanLook = l => { l = l && typeof l === 'object' ? l : {}; const f = (v, set) => set.some(q => q[0] === v) ? v : set[0][0]; return { skin: num(l.skin) | 0, hair: num(l.hair) | 0, style: num(l.style) | 0, shirt: f(l.shirt, SHIRTS), pants: f(l.pants, PANTS), hat: f(l.hat, HATS), extra: f(l.extra, EXTRA) }; };
+const cleanLook = l => { l = l && typeof l === 'object' ? l : {}; const f = (v, set) => set.some(q => q[0] === v) ? v : set[0][0]; return { body: clamp(num(l.body) | 0, 0, 2), skin: num(l.skin) | 0, hair: num(l.hair) | 0, style: num(l.style) | 0, shirt: f(l.shirt, SHIRTS), pants: f(l.pants, PANTS), hat: f(l.hat, HATS), extra: f(l.extra, EXTRA) }; };
 const placeId = () => home.pack || home.cid || `z-${Math.round(home.lng * 10) + 2000}-${Math.round(home.lat * 10)}`;
 function connect() {
-  const old = net; if (old && old.group === S.age) { for (const a of peers.values()) a.remove(); peers.clear(); friends.clear(); zoneT = 0; return netText(); }
-  old?.close(); for (const a of peers.values()) a.remove(); peers.clear(); friends.clear(); zoneT = 0;
+  const old = net; if (old) { for (const a of peers.values()) a.remove(); peers.clear(); friends.clear(); zoneT = 0; return netText(); }
   const known = id => peers.get(id), slow = (a, k, ms) => { const t = performance.now(); if (t - (a[k] || -1e9) < ms) return true; a[k] = t; };   // freno contra abusos
-  net = new Net(S.age, {
+  net = new Net('todos', {
     state(id, d) {
       if (!Number.isFinite(d.lng) || !Number.isFinite(d.lat) || Math.abs(d.lat) > 85) return;
       let a = known(id); if (!a && peers.size >= 60) return; const look = cleanLook(d.look), car = CARS.some(c => c[0] === d.car) ? d.car : '', [x, y] = toM(d.lng, d.lat);
@@ -254,7 +257,7 @@ function netText() {
   $('unblock').hidden = !S.blocked.length; $('unblock').textContent = `Desbloquear a todos (${S.blocked.length})`; if (open === 'people') drawPeople();
 }
 function drawPeople() {
-  $('pnone').textContent = !net?.up ? 'Conectando con los demás jugadores…' : (peers.size ? '' : 'Ahora mismo no hay nadie más a unos 5 km. ') + `Solo ves a quien haya elegido «${S.age === '18' ? '18 o más' : '16 o 17 años'}», como tú. Para encontrarte con alguien, mándale tu enlace.`;
+  $('pnone').textContent = !net?.up ? 'Conectando con los demás jugadores…' : (peers.size ? '' : 'Ahora mismo no hay nadie más a unos 5 km. ') + 'Para encontrarte con alguien, mándale tu enlace.';
   $('plist').replaceChildren(...[...peers.values()].sort((a, b) => dist(a) - dist(b)).map(a => { const d = el('div', 'mis'), l = el('div'), b = el('button', '', friends.get(a.id) === 'si' ? 'Abrir chat' : 'Hablar'); l.append(el('b', '', a.name), document.createElement('br'), el('small', '', 'A ' + metres(dist(a)))); b.type = 'button'; b.onclick = () => chat(a); d.append(l, b); return d; }));
 }
 function netTick(now) {
@@ -270,27 +273,30 @@ $('invite').onclick = async () => { const url = placeLink(); try { if (navigator
 function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0 }); }
 
 // ---------- Voz de proximidad: pulsar y mantener ----------
-let ac, mic, talking = false, out = [];
+let ac, mic, micOn = false, talking = false, out = [];
 const mu = x => { const s = x < 0 ? 128 : 0; x = Math.min(1, Math.abs(x)); return ~(s | Math.min(127, Math.log1p(255 * x) / Math.log(256) * 127)) & 255; };
 const unmu = b => { b = ~b & 255; const s = b & 128 ? -1 : 1; return s * (Math.pow(256, (b & 127) / 127) - 1) / 255; };
-async function voiceOn() {
-  if (!navigator.mediaDevices?.getUserMedia) return toast('Aquí no se puede usar el micrófono. Prueba desde un navegador.');
-  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch { return toast('No hay permiso para el micrófono. Puedes seguir por chat.'); }
-  ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaStreamSource(mic), n = ac.createScriptProcessor(2048, 1, 1), step = ac.sampleRate / 8000; let ph = 0, acc = 0, k = 0;
+async function askMic() { // pide el permiso; el micrófono queda cerrado hasta que se mantiene pulsado Hablar
+  if (mic) return true; if (!navigator.mediaDevices?.getUserMedia) return false;
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); mic.getAudioTracks().forEach(t => t.enabled = false); return true; } catch { return false; }
+}
+const sound = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); };   // hace falta para oír, aunque no se dé el micrófono
+async function voiceOn(quiet) {
+  if (!await askMic()) return quiet || toast('No hay permiso para el micrófono. Puedes seguir por chat.'); if (micOn) return; micOn = true; sound();
+  const src = ac.createMediaStreamSource(mic), n = ac.createScriptProcessor(2048, 1, 1), step = ac.sampleRate / 8000; let ph = 0, acc = 0, k = 0;
   n.onaudioprocess = e => { if (!talking) return; for (const v of e.inputBuffer.getChannelData(0)) { acc += v; k++; if (++ph >= step) { ph -= step; out.push(mu(acc / k)); acc = k = 0; } } while (out.length >= 2400) sendVoice(out.splice(0, 2400)); };
-  src.connect(n); n.connect(ac.destination); $('voice').classList.add('on'); $('voice').lastElementChild.textContent = 'Hablar'; toast('Voz activada. Mantén pulsado para hablar con quien te haya aceptado.');
+  src.connect(n); n.connect(ac.destination); $('voice').classList.add('on'); $('voice').lastElementChild.textContent = 'Hablar'; if (!quiet) toast('Voz activada. Mantén pulsado para hablar con quien te haya aceptado.');
 }
 const sendVoice = a => { const s = btoa(String.fromCharCode(...a)); for (const m of mates()) net?.to(m.id, 'v', { a: s }); };
-function talkOff() { if (!talking) return; talking = false; $('voice').classList.remove('live'); if (out.length) sendVoice(out.splice(0)); }
+function talkOff() { if (!talking) return; talking = false; mic.getAudioTracks().forEach(t => t.enabled = false); $('voice').classList.remove('live'); if (out.length) sendVoice(out.splice(0)); }
 function hear(a, s) {
   const d = dist(a); if (!ac || d > CFG.hear) return; let raw; try { raw = atob(s); } catch { return; } if (!raw.length) return;
   const b = ac.createBuffer(1, raw.length, 8000), ch = b.getChannelData(0); for (let i = 0; i < raw.length; i++) ch[i] = unmu(raw.charCodeAt(i));
   const n = ac.createBufferSource(), g = ac.createGain(); g.gain.value = clamp(1.15 - d / CFG.hear, .08, 1); n.buffer = b; n.connect(g).connect(ac.destination);
   a.play = Math.max(ac.currentTime + .12, a.play || 0); n.start(a.play); a.play += b.duration; a.lab.textContent = a.name + ' · hablando'; clearTimeout(a.vt); a.vt = setTimeout(() => a.label(), 900);
 }
-$('voice').onpointerdown = e => { if (!mic) return; e.preventDefault(); if (!mates().length) return toast('No tienes a nadie con quien hablar a menos de 300 m. Acércate a un jugador y pídele hablar.'); talking = true; $('voice').classList.add('live'); };
-$('voice').onclick = () => { if (!mic) voiceOn(); }; addEventListener('pointerup', talkOff); addEventListener('pointercancel', talkOff);
+$('voice').onpointerdown = e => { if (!micOn) return; e.preventDefault(); if (!mates().length) return toast('No tienes a nadie con quien hablar a menos de 300 m. Acércate a un jugador y pídele hablar.'); talking = true; mic.getAudioTracks().forEach(t => t.enabled = true); $('voice').classList.add('live'); };
+$('voice').onclick = () => { if (!micOn) voiceOn(); }; addEventListener('pointerup', talkOff); addEventListener('pointercancel', talkOff);
 
 // ---------- Misiones diarias ----------
 let pois = [];
@@ -353,7 +359,7 @@ function overview(on) { mode = on ? 'over' : 'play'; document.body.classList.tog
 $('ovclose').onclick = () => overview(false);
 function drawSettings() { $('radius').value = S.radius; $('rtxt').textContent = String(S.radius).replace('.', ',') + ' km'; netText(); }
 $('radius').oninput = e => { S.radius = +e.target.value; $('rtxt').textContent = String(S.radius).replace('.', ',') + ' km'; const d = Math.hypot(P.x, P.y), R = S.radius * 1000 - 5; if (d > R) { P.x *= R / d; P.y *= R / d; gridAt = null; } zone(); save(); };
-$('change').onclick = () => { mode = 'start'; show('start'); };
+$('change').onclick = () => { mode = 'start'; pickMap(true); show('start'); };
 
 function emote(e) { P.emote = me.emote = e; P.until = me.until = performance.now() + 4000; const n = [...bots, ...peers.values()].filter(a => dist(a) < CFG.near * 1.6); if (e === 'dance' && n.length) progress('dance', 1); if (e !== 'jump') for (const b of n) if (b.kind === 'bot') setTimeout(() => { b.emote = e; b.until = performance.now() + 3200; }, 500); }
 $$('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
@@ -463,7 +469,7 @@ const VB = [-.2, -.1, 11.4, 8.9];
 function drawSpain() {
   const s = `<svg viewBox="${VB.join(' ')}" role="img" aria-label="Mapa de España"><path d="${SPAIN.map(p => 'M' + p.map(c => PX(...c).map(v => v.toFixed(2)).join(' ')).join('L') + 'Z').join('')}"/><rect x="-.1" y="6.55" width="4.300" height="2.200" rx=".2"/></svg>`;
   $('spain').innerHTML = s; const put = (e, lng, lat) => { const [x, y] = PX(lng, lat); e.style.left = (x - VB[0]) / VB[2] * 100 + '%'; e.style.top = (y - VB[1]) / VB[3] * 100 + '%'; $('spain').append(e); };
-  for (const id in CITIES) { const c = CITIES[id], b = el('button', choice.cid === id ? 'on' : '', c.name); b.type = 'button'; b.onclick = e => { e.stopPropagation(); choose(cityOf(id)); }; put(b, c.lng, c.lat); }
+  for (const id in CITIES) { const c = CITIES[id], b = el('button', choice.cid === id ? 'on' : '', c.name); b.type = 'button'; b.onclick = e => { e.stopPropagation(); placed = 'mapa'; choose(cityOf(id)); }; put(b, c.lng, c.lat); }
   if (!choice.cid) put(el('i', 'pin'), choice.lng, choice.lat);
   $('where').textContent = (choice.cid ? `${choice.name}, ${choice.spot}.` : `${choice.name}.`) + (live ? ' Toca cualquier punto de España para empezar ahí.' : ' En esta prueba hay cinco ciudades.');
 }
@@ -472,25 +478,47 @@ let picking = 0;
 async function pickTown(lng, lat) { // en el mapa pequeño se toca a ojo: se empieza en la población más cercana, no en mitad del campo
   const n = ++picking; $('where').textContent = 'Buscando la población más cercana…'; $('play').disabled = true;
   const t = await nearestTown(liveUrl, lng, lat, inSpain).catch(() => null); if (n !== picking) return; $('play').disabled = false;
-  if (t) choose(t); else { drawSpain(); toast('No hay ninguna población cerca. Toca otro punto.'); }
+  if (t) { placed = 'mapa'; choose(t); } else { drawSpain(); toast('No hay ninguna población cerca. Toca otro punto.'); }
 }
 async function go(c) {
   home = c; setHome(c.lng, c.lat); P.x = P.y = N.x = N.y = 0; gridAt = null; coins = []; lines = []; bots.forEach(b => { b.x = b.y = 1e6; b.l = null; });
   streets.reset(); pois = []; map.jumpTo({ center: [c.lng, c.lat] }); map.setStyle(style(), { diff: false });
 }
 function choose(c) { picking++; $('play').disabled = false; choice = c; drawSpain(); go(c); }
-$('gps').onclick = async () => { $('gps').disabled = true; try { const c = await locate(); await liveReady; if (!inSpain(c.longitude, c.latitude)) toast('Por ahora el juego solo funciona en España'); else if (!live) toast('No llega el mapa de tu zona. Elige una de las cinco ciudades.'); else { // nadie debe poder deducir dónde vives: se empieza a unos cientos de metros, siempre con el mismo desvío
-    if (!S.off) { const a = Math.random() * 6.28319, d = 300 + Math.random() * 400; S.off = [Math.cos(a) * d / 111320, Math.sin(a) * d / 111320]; save(); }
-    choose({ name: 'Cerca de ti', lng: c.longitude + S.off[0] / Math.cos(c.latitude / 57.2958), lat: c.latitude + S.off[1] }); toast('Empiezas a unos cientos de metros de donde estás. Nadie ve tu ubicación real.'); } } catch { toast('Aquí no se puede leer el GPS. Elige una de las ciudades del mapa.'); } $('gps').disabled = false; };
+// ---------- Permisos y entrada ----------
+let placed = '';   // cómo se ha elegido el sitio: 'gps', 'mapa' o 'enlace'
+const perm = (id, st) => { const b = $(id); b.classList.toggle('ok', st === 'ok'); b.lastElementChild.textContent = { ok: 'Permitido', no: 'Sin permiso', wait: 'Un momento…' }[st] || 'Permitir'; };
+const pickMap = on => { $('pick').hidden = !on; };
+async function useGps() {
+  perm('gps', 'wait'); let c; try { c = await locate(); } catch { perm('gps', 'no'); pickMap(true); toast('No se puede leer tu ubicación. Dale permiso en el navegador o elige un sitio en el mapa.'); return false; }
+  await liveReady; const far = !inSpain(c.longitude, c.latitude); if (far || !live) { perm('gps', far ? 'no' : ''); pickMap(true); toast(far ? 'Por ahora el juego solo funciona en España. Elige un sitio en el mapa.' : 'No llega el mapa de tu zona. Elige una de las cinco ciudades.'); return false; }
+  // nadie debe poder deducir dónde vives: se empieza a unos cientos de metros, siempre con el mismo desvío
+  if (!S.off) { const a = Math.random() * 6.28319, d = 300 + Math.random() * 400; S.off = [Math.cos(a) * d / 111320, Math.sin(a) * d / 111320]; save(); }
+  const p = { name: 'Cerca de ti', lng: c.longitude + S.off[0] / Math.cos(c.latitude / 57.2958), lat: c.latitude + S.off[1] }, h = S.home, near = h?.name === p.name && Math.hypot((h.lng - p.lng) * Math.cos(p.lat / 57.2958), h.lat - p.lat) * 111.32 < 1.5;
+  choose(near ? h : p); placed = 'gps'; perm('gps', 'ok'); return true;   // si no te has movido, sigues donde lo dejaste
+}
+$('gps').onclick = useGps; $('micb').onclick = async () => { perm('micb', 'wait'); perm('micb', await askMic() ? 'ok' : 'no'); };
+for (const [id, name] of [['gps', 'geolocation'], ['micb', 'microphone']]) navigator.permissions?.query({ name }).then(p => { if (p.state === 'granted') perm(id, 'ok'); if (p.state === 'denied') perm(id, 'no'); }).catch(() => {});
+function drawPresets() { // retratos de los avatares, dibujados una sola vez
+  const W = 150, H2 = 190, rr = new T.WebGLRenderer({ antialias: true, alpha: true }); rr.setSize(W, H2, false); const sc = new T.Scene(), cm = new T.PerspectiveCamera(24, W / H2, .1, 20); cm.position.set(.35, 1.5, 2.75); cm.lookAt(0, 1.4, 0);
+  sc.add(new T.HemisphereLight('#ffffff', '#9fb4c8', 2.6)); const l = new T.DirectionalLight('#fff4dd', 2.2); l.position.set(2, 4, 5); sc.add(l);
+  PRESETS.forEach(([n, look], i) => {
+    const p = person(look); animate(p, .001, 0); sc.add(p); rr.render(sc, cm); const img = new Image(); img.src = rr.domElement.toDataURL(); img.alt = ''; sc.remove(p);
+    const b = el('button', S.pre === i ? 'on' : ''); b.type = 'button'; b.setAttribute('aria-label', n); b.append(img); b.onclick = () => { S.pre = i; S.look = { ...look }; for (const k of ['shirt', 'pants']) if (!S.owned.includes(k + ':' + look[k])) S.owned.push(k + ':' + look[k]); save(); me.dress({ ...S.look }, ''); $$('.pre button').forEach(q => q.classList.toggle('on', q === b)); }; $(look.body === 1 ? 'women' : 'men').append(b);
+  }); rr.dispose(); rr.forceContextLoss();
+}
+drawPresets();
 async function livePois() { // en vivo, los lugares salen del propio mapa cargado
   await new Promise(r => { const t = setTimeout(r, 9000), f = () => map.isSourceLoaded('omt') ? (clearTimeout(t), r()) : setTimeout(f, 200); f(); });
   const K = { museum: 'museo', monument: 'monumento', attraction: 'lugar', castle: 'castillo', theatre: 'teatro', stadium: 'estadio', park: 'parque', garden: 'parque', place_of_worship: 'lugar', town_hall: 'lugar', library: 'lugar' };
   return map.querySourceFeatures('omt', { sourceLayer: 'poi' }).map(f => [f.properties['name:es'] || f.properties.name, K[f.properties.class] || K[f.properties.subclass], ...f.geometry.coordinates]).filter(p => p[0] && p[1]);
 }
-$('name').value = S.name; if (S.age) $(S.age === '18' ? 'adult' : 'teen').checked = true; $('name').oninput = e => { S.name = e.target.value.trim(); save(); };
+$('name').value = S.name; $('name').oninput = e => { S.name = e.target.value.trim(); save(); };
 $('play').onclick = async () => {
   S.name = $('name').value.trim(); if (!S.name) { $('name').focus(); return toast('Ponle un nombre a tu avatar'); }
-  if (!$('adult').checked && !$('teen').checked) { $('age').scrollIntoView(); return toast('Elige tu edad. El juego es a partir de 16 años'); } S.age = $('adult').checked ? '18' : '16';
+  if (!PRESETS[S.pre]) { $('men').scrollIntoView({ block: 'center' }); return toast('Elige tu avatar'); }
+  $('play').disabled = true; sound(); if (!placed && !await useGps()) { $('play').disabled = false; return; }
+  $('play').disabled = true; perm('micb', await askMic() ? 'ok' : 'no'); if (mic) voiceOn(true);
   $('play').disabled = true; me.name = S.name; me.label(); const same = S.home && S.home.lng === choice.lng && S.home.lat === choice.lat; S.home = choice; if (choice.cid) S.city = choice.cid;
   if (same && S.pos) { const q = toM(...S.pos); if (Math.hypot(...q) <= S.radius * 1000) { [P.x, P.y] = q; N.x = P.x; N.y = P.y; streets.free = true; } }
   else { const a = Math.random() * 6.28319, d = 10 + Math.random() * 35; P.x = N.x = Math.cos(a) * d; P.y = N.y = Math.sin(a) * d; }   // para no aparecer todos en el mismo punto
@@ -500,7 +528,7 @@ $('play').onclick = async () => {
 };
 { // enlace de invitación: ?ir=longitud,latitud
   const [x, y] = (new URLSearchParams(location.search).get('ir') || '').split(',').map(Number);
-  if (Number.isFinite(x) && Number.isFinite(y) && inSpain(x, y)) { history.replaceState(null, '', location.pathname); liveReady.then(() => { if (live) { choose({ name: 'Punto de encuentro', lng: x, lat: y }); toast('Te han invitado. Entra y aparecerás a su lado.'); } else toast('No llega el mapa del punto de encuentro. Prueba a recargar.'); }); }
+  if (Number.isFinite(x) && Number.isFinite(y) && inSpain(x, y)) { history.replaceState(null, '', location.pathname); liveReady.then(() => { if (live) { placed = 'enlace'; $('gps').hidden = true; choose({ name: 'Punto de encuentro', lng: x, lat: y }); toast('Te han invitado. Entra y aparecerás a su lado.'); } else toast('No llega el mapa del punto de encuentro. Prueba a recargar.'); }); }
 }
-liveReady.then(() => { $('gps').hidden = !live; if (live && choice.pack && mode === 'start') choose(cityOf(choice.cid)); else drawSpain(); }); drawSpain(); drawQuest(); show('start'); requestAnimationFrame(frame);
+liveReady.then(() => { if (live && choice.pack && mode === 'start') choose(cityOf(choice.cid)); else drawSpain(); }); drawSpain(); drawQuest(); show('start'); requestAnimationFrame(frame);
 window.RealLive = { streets, N, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, friends, get net() { return net; }, toM, target };
