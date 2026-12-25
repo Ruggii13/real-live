@@ -14,6 +14,7 @@ Juego en tercera persona sobre el mapa real. Es una web estática: no hay que co
 - Los locales (bares, discotecas, restaurantes, tiendas...) salen de OpenStreetMap a través de OpenFreeMap. Los emojis y tipos se cambian en `VENUES`, en `game.js`. Los mapas incluidos no traen locales.
 
 ## Jugadores, chat y voz
+- `venue.js`: interior 3D de bares, discotecas y restaurantes. El aspecto sale del nombre y la posición del local, así que todos los jugadores ven el mismo. Incluye la carta, el camarero, los asientos y los clientes simulados. Todas las bebidas son sin alcohol porque se puede jugar desde los 16 años.
 - `net.js`: los jugadores se comunican a través de dos repetidores públicos MQTT (HiveMQ y EMQX), gratis y sin cuenta. Funciona en cualquier red y nadie ve la IP de los demás. Son servicios pensados para pruebas, sin garantías: para abrirlo al público hace falta un servidor propio.
 - Coinciden los jugadores a unos 5 km en el mapa. No se pregunta la edad.
 - Chat y voz solo funcionan cuando los dos han aceptado y están a menos de 300 m. Van cifrados de persona a persona (ECDH + AES-GCM). La posición del avatar la puede leer cualquiera que entre en la zona.

@@ -106,3 +106,13 @@ input[type=range]{padding:0;border:0;accent-color:var(--coral)}
 #emotes #mute{margin-left:auto}
 .pre{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pre button{background:var(--soft);border:3px solid transparent;border-radius:16px;padding:0;aspect-ratio:.8;overflow:hidden;min-height:0}.pre img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}.pre .on{border-color:var(--sun);background:var(--edge)}
 .perm{display:flex;align-items:center;gap:12px;text-align:left;background:var(--soft);border-radius:16px;padding:10px 14px}.perm svg{flex:none;width:24px;height:24px}.perm span{flex:1;font-weight:800}.perm small{display:block;font-size:13px;font-weight:600;color:#9fc0dc}.perm b{font-size:14px;color:var(--sun)}.perm.ok b{color:var(--sea)}
+
+#venue{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:0;animation:in .35s}@keyframes in{from{opacity:0}}
+#enter{left:50%;bottom:calc(236px + var(--b));transform:translateX(-50%);max-width:78vw;overflow:hidden;text-overflow:ellipsis;background:var(--sun);color:var(--deep);border-radius:24px;padding:0 20px;font-weight:800;white-space:nowrap}
+.busy #enter,.busy #vpanel,.inside #stick,.inside #side,.inside #quest,.inside #ride{display:none!important}
+.inside #acts{bottom:auto;top:calc(12px + var(--t))}.inside #acts button#chatb{width:62px;height:60px;border-radius:18px}.inside #attr{display:none}
+#vpanel{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:auto;background:var(--paper);border:1px solid var(--edge);border-radius:26px 26px 0 0;padding:14px 16px calc(16px + var(--b));display:grid;gap:10px;z-index:4}
+#vpanel header{display:flex;gap:12px;align-items:center}#vpanel header div{flex:1}#vname{display:block;font-size:20px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vsub{font-size:13px;color:#9fc0dc}
+#vout{background:var(--soft);border-radius:14px;padding:0 18px;font-weight:800}#vdance{background:var(--coral);color:var(--deep);border-radius:14px;font-weight:800}
+#vmenu{display:flex;gap:8px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;margin:0 -16px;padding:0 16px}#vmenu button{flex:none;background:var(--soft);border-radius:14px;padding:8px 14px;text-align:left;font-size:15px;line-height:1.25}#vmenu b{display:block}#vmenu span{display:flex;gap:5px;align-items:center;font-size:14px}#vmenu .coin{width:15px;height:15px;border-width:2px}
+@media(min-width:900px){#vpanel{bottom:24px;border-radius:26px}#vmenu{flex-wrap:wrap}}

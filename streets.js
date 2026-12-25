@@ -1,5 +1,6 @@
 // Red de calles real (OpenStreetMap): un grafo por el que se mueven el avatar y los vecinos.
 import { VectorTile, PbfReader } from './lib/vector-tile.js';
+import { KIND, hash } from './venue.js?v=6';
 const Z = 14, E = 4096, CELL = 40;
 export const ROADW = { motorway: 15, trunk: 14, primary: 13, secondary: 11, tertiary: 9, minor: 7, service: 4.5, path: 3 };
 const near = (e, x, y) => { const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, t = Math.max(0, Math.min(1, ((x - e.a.x) * dx + (y - e.a.y) * dy) / (dx * dx + dy * dy || 1))), px = e.a.x + dx * t, py = e.a.y + dy * t; return { e, x: px, y: py, d: Math.hypot(x - px, y - py) }; };
@@ -7,7 +8,7 @@ const cells = (x0, y0, x1, y1, f) => { for (let u = Math.floor(Math.min(x0, x1) 
 
 export class Streets {
   constructor(load, toM) { this.load = load; this.toM = toM; this.reset(); }
-  reset() { this.tiles = new Map(); this.cells = new Map(); this.nodes = new Map(); this.border = new Map(); this.solid = new Map(); this.side = 1; this.run = {}; this.stop(); this.edge = null; this.free = false; }
+  reset() { this.tiles = new Map(); this.cells = new Map(); this.nodes = new Map(); this.border = new Map(); this.solid = new Map(); this.venues = new Map(); this.side = 1; this.run = {}; this.stop(); this.edge = null; this.free = false; }
   stop() { this.plan = null; }
   update(lng, lat, side) {
     const n = 2 ** Z, fx = (lng + 180) / 360 * n, fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n, r = 800 / side, run = this.run;
@@ -38,6 +39,10 @@ export class Streets {
         const r = new Float32Array(g.length * 2); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; g.forEach((q, j) => { const X = r[2 * j] = ox + q.x * k, Y = r[2 * j + 1] = oy - q.y * k; a = Math.min(a, X); c = Math.max(c, X); b = Math.min(b, Y); d = Math.max(d, Y); });
         cells(a, b, c, d, u => { let z = this.solid.get(u); if (!z) this.solid.set(u, z = []); z.push({ id, r, a, b, c, d }); });
       }
+    }
+    for (let i = 0; i < (L.poi?.length || 0); i++) {   // locales en los que se puede entrar
+      const f = L.poi.feature(i), q = f.properties, kind = KIND[q.subclass] || KIND[q.class], name = q['name:es'] || q.name; if (!kind || !name || f.type !== 1) continue;
+      const g = f.loadGeometry()[0][0], e = f.extent || E; if (g.x < 0 || g.y < 0 || g.x >= e || g.y >= e) continue; const [lng, lat] = ll(tx + g.x / e, ty + g.y / e), [x, y] = this.toM(lng, lat), key = hash(name + lng.toFixed(4) + lat.toFixed(4)).toString(36); this.venues.set(key, { key, kind, name, x, y });
     }
     // cruces: donde dos calles se tocan, aunque el mapa no traiga un vértice ahí
     const seen = new Set(); let id = 0; for (const s of segs) s.i = id++;

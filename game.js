@@ -1,6 +1,7 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=5';
-import { Streets, ROADW, nearestTown } from './streets.js?v=5';
-import { Net } from './net.js?v=5';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=6';
+import { Streets, ROADW, nearestTown } from './streets.js?v=6';
+import { Net } from './net.js?v=6';
+import { Venue, itemOf } from './venue.js?v=6';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -10,7 +11,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turn = (a, b) => ((b - a
 const json = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 // ---------- Ajustes del juego: aquí se cambia el equilibrio ----------
-const CFG = { walk: 20, near: 32, hear: 300, coin: 5, coinReach: 11, visitReach: 60, size: 38, zoom: 17.4, tilt: 38, speeds: { patinete: 32, utilitario: 44, suv: 48, deportivo: 62 } };   // size: alto del avatar en píxeles
+const CFG = { walk: 20, near: 32, hear: 300, coin: 5, coinReach: 11, visitReach: 60, enter: 40, size: 25, zoom: 17.4, tilt: 38, speeds: { patinete: 32, utilitario: 44, suv: 48, deportivo: 62 } };   // size: alto del avatar en píxeles
 const LIVE_TILES = 'https://tiles.openfreemap.org/planet';   // mapa de toda España, gratuito y sin clave
 const SHIRTS = [['#f2553d', 'Coral', 0], ['#0f8fb3', 'Azulejo', 40], ['#2f8f63', 'Retiro', 40], ['#ffd23f', 'Sol', 60], ['rayas', 'Marinera', 120], ['traje', 'Traje', 250]];
 const PANTS = [['#284b8f', 'Vaquero', 0], ['#3a1238', 'Negro', 30], ['#d8b48a', 'Beige', 45], ['#c23a6b', 'Frambuesa', 60]];
@@ -119,7 +120,7 @@ const P = { x: 0, y: 0, h: 0, v: 0, emote: '', until: 0 };
 let viewM = null;
 class Actor {
   constructor(name, look, kind) { Object.assign(this, { name, kind, x: 0, y: 0, h: 0, v: 0, emote: '', until: 0, car: '' }); this.g = new T.Group(); world.add(this.g); this.tag = el('div', 'tag ' + kind); this.said = el('em'); this.said.hidden = true; this.lab = el('span'); this.tag.append(this.said, this.lab); $('tags').append(this.tag); this.dress(look, ''); this.label(); }
-  label() { this.lab.textContent = this.kind === 'bot' ? this.name + ' · simulado' : this.name; }
+  label() { const q = this.l && !inside && streets.venues.get(this.l); this.lab.textContent = this.name + (this.kind === 'bot' ? ' · simulado' : q ? ' · en ' + q.name : ''); }
   dress(look, car) {
     this.key = JSON.stringify(look) + car; this.look = look; this.car = car; this.g.clear();
     this.p = person(look); this.g.add(shadow(car && car !== 'patinete' ? 1.7 : .5), this.p); this.c = vehicle(car);
@@ -130,6 +131,7 @@ class Actor {
     const far = Math.hypot(this.x - ox, this.y - oy) > 900; this.g.visible = !far;
     this.g.position.set(this.x - ox, 0, -(this.y - oy)); this.g.rotation.y = Math.PI - this.h * Math.PI / 180;
     if (this !== me && mode === 'play' && view.z < 14.5) this.g.visible = false;   // desde muy lejos solo se ve tu avatar
+    if (this.l) this.g.visible = false;   // está dentro de un local
     if (far) return; this.g.scale.setScalar(SCALE * (this.big ? .62 : 1));
     if (this.emote && performance.now() > this.until) this.emote = '';
     animate(this.p, dt, this.c ? 0 : this.v / 4, this.emote, this.c?.userData.open);
@@ -137,7 +139,7 @@ class Actor {
   }
   place(ox, oy, show) {
     if (this.kind === 'bot' && view.z < 14.5) show = false;
-    const d = Math.hypot(this.x - ox, this.y - oy), q = show && (this.kind !== 'bot' || d < 95) && proj(this.x - ox, this.y - oy, SCALE * (this.big ? 1.25 : 2.1));
+    const d = Math.hypot(this.x - ox, this.y - oy), q = show && (this.kind !== 'bot' || d < 95) && proj(this.x - ox, this.y - oy, SCALE * (this.big ? 1.25 : 1.72));
     this.tag.hidden = !q; if (q) { this.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; this.tag.style.zIndex = 500 - (d | 0); }
   }
   remove() { world.remove(this.g); this.tag.remove(); }
@@ -226,8 +228,9 @@ function connect() {
       if (!Number.isFinite(d.lng) || !Number.isFinite(d.lat) || Math.abs(d.lat) > 85) return;
       let a = known(id); if (!a && peers.size >= 60) return; const look = cleanLook(d.look), car = CARS.some(c => c[0] === d.car) ? d.car : '', [x, y] = toM(d.lng, d.lat);
       if (!a) { a = new Actor('Jugador', look, 'peer'); a.id = id; a.x = x; a.y = y; peers.set(id, a); toast(`${str(d.n, 16) || 'Alguien'} está en tu zona`); netText(); }
-      a.seen = a.at = performance.now(); a.tx = x; a.ty = y; a.th = num(d.h); a.v = clamp(num(d.v), 0, 70); const n = str(d.n, 16) || 'Jugador'; if (n !== a.name) { a.name = n; a.label(); }
-      if (d.e && d.et !== a.et) { a.et = d.et; a.emote = ['wave', 'dance', 'jump'].includes(d.e) ? d.e : ''; a.until = performance.now() + 4000; }
+      a.seen = a.at = performance.now(); a.tx = x; a.ty = y; a.th = num(d.h); a.v = clamp(num(d.v), 0, 70); const n = str(d.n, 16) || 'Jugador'; a.name = n;
+      if (d.e && d.et !== a.et) { a.et = d.et; a.emote = ['wave', 'dance', 'jump'].includes(d.e) ? d.e : ''; a.until = performance.now() + 4000; inside?.v.emote(id, a.emote); }
+      a.l = str(d.l, 12); a.s = clamp(num(d.s) | 0, 0, 99); const o = str(d.o, 12) + num(d.on); if (o !== a.ok) { a.ok = o; a.o = itemOf(str(d.o, 12)) || null; a.fresh = true; } if (a.l !== a.was || n !== a.shown) { a.was = a.l; a.shown = n; a.label(); }
       if (a.key !== JSON.stringify(look) + car) a.dress(look, car);
     },
     bye(id) { const a = known(id); if (!a) return; a.remove(); peers.delete(id); if (friends.get(id) !== 'si') friends.delete(id); if (talk === a) { logMsg('', `${a.name} se ha ido.`, 'sys'); talk = null; chatUi(); } askUi(); netText(); },
@@ -250,7 +253,7 @@ function refuse(a) { friends.delete(a.id); net?.to(a.id, 'h', { k: 'no' }); askU
 function block(a) { friends.delete(a.id); net?.to(a.id, 'h', { k: 'block' }); S.blocked = [...new Set([...S.blocked, a.id])].slice(-500); save(); net?.blocked.add(a.id); a.remove(); peers.delete(a.id); if (talk === a) { talk = null; show(''); } askUi(); netText(); toast(`Has bloqueado a ${a.name}. Ya no os veis ni podéis hablar.`); }
 function askUi() { const a = [...peers.values()].find(q => friends.get(q.id) === 'recibido'); $('ask').hidden = !a; if (!a) return; $('asktxt').textContent = `${a.name} quiere hablar contigo`; $('askyes').onclick = () => { ask(a); if (open !== 'chat') chat(a); }; $('askno').onclick = () => refuse(a); $('askblock').onclick = () => block(a); }
 const mates = () => [...peers.values()].filter(a => friends.get(a.id) === 'si' && dist(a) < CFG.hear);
-const dist = a => Math.hypot(a.x - P.x, a.y - P.y);
+const dist = a => inside && a.l === inside.q.key ? 8 : Math.hypot(a.x - P.x, a.y - P.y);
 function netText() {
   const n = peers.size; $('who').hidden = !net; $('whon').textContent = n; $('who').title = n === 1 ? '1 jugador real en tu zona' : `${n} jugadores reales en tu zona`; $('who').classList.toggle('some', n > 0);
   $('online').textContent = !net ? 'Sin conexión con otros jugadores ahora mismo.' : !net.up ? 'Conectando con los demás jugadores…' : n ? (n === 1 ? 'Hay 1 jugador real en tu zona.' : `Hay ${n} jugadores reales en tu zona.`) : 'Conectado. Ahora mismo no hay más jugadores reales en tu zona. En cuanto entre alguien, aparecerá solo.';
@@ -270,7 +273,7 @@ setInterval(() => { if (document.hidden && net && mode !== 'start') { P.v = 0; n
 addEventListener('pagehide', () => net?.cast({ x: 1 }));
 const placeLink = () => { const q = toLL(P.x, P.y); return `${location.origin}${location.pathname}?ir=${q.lng.toFixed(3)},${q.lat.toFixed(3)}`; };
 $('invite').onclick = async () => { const url = placeLink(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: 'Real Live', text: 'Te espero en Real Live', url }); await navigator.clipboard.writeText(url); toast('Enlace copiado. Quien lo abra aparecerá a tu lado.'); } catch (e) { if (e?.name !== 'AbortError') prompt('Copia este enlace:', url); } };
-function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0 }); }
+function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0, ...(inside ? { l: inside.q.key, s: inside.me.seat, o: inside.o, on: inside.on } : {}) }); }
 
 // ---------- Voz de proximidad: pulsar y mantener ----------
 let ac, mic, micOn = false, talking = false, out = [];
@@ -361,7 +364,7 @@ function drawSettings() { $('radius').value = S.radius; $('rtxt').textContent = 
 $('radius').oninput = e => { S.radius = +e.target.value; $('rtxt').textContent = String(S.radius).replace('.', ',') + ' km'; const d = Math.hypot(P.x, P.y), R = S.radius * 1000 - 5; if (d > R) { P.x *= R / d; P.y *= R / d; gridAt = null; } zone(); save(); };
 $('change').onclick = () => { mode = 'start'; pickMap(true); show('start'); };
 
-function emote(e) { P.emote = me.emote = e; P.until = me.until = performance.now() + 4000; const n = [...bots, ...peers.values()].filter(a => dist(a) < CFG.near * 1.6); if (e === 'dance' && n.length) progress('dance', 1); if (e !== 'jump') for (const b of n) if (b.kind === 'bot') setTimeout(() => { b.emote = e; b.until = performance.now() + 3200; }, 500); }
+function emote(e) { P.emote = me.emote = e; P.until = me.until = performance.now() + 4000; inside?.v.emote('me', e); const n = [...bots, ...peers.values()].filter(a => dist(a) < CFG.near * 1.6); if (e === 'dance' && n.length) progress('dance', 1); if (e !== 'jump') for (const b of n) if (b.kind === 'bot') setTimeout(() => { b.emote = e; b.until = performance.now() + 3200; }, 500); }
 $$('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
 const logMsg = (who, t, c = '') => { const d = el('div', c); if (who) d.append(el('b', '', who)); d.append(t); $('log').append(d); while ($('log').children.length > 80) $('log').firstChild.remove(); $('log').scrollTop = 1e6; };
 function chat(a) { talk = a || null; show('chat'); chatUi(); if (!$('log').children.length) logMsg('', 'Aquí hablas con quien te haya aceptado y esté a menos de 300 m.', 'sys'); }
@@ -370,7 +373,7 @@ function chatUi() { // con un jugador real hay que pedir permiso antes de escrib
   if (shut) { $('req').disabled = f === 'pedido'; $('req').textContent = f === 'pedido' ? `Esperando a que ${a.name} acepte…` : f === 'recibido' ? `Aceptar y hablar con ${a.name}` : `Pedir hablar con ${a.name}`; }
 }
 $('mute').onclick = () => talk && block(talk); $('req').onclick = () => talk && ask(talk); $('who').onclick = () => show('people'); $('unblock').onclick = () => { S.blocked = []; net?.blocked.clear(); save(); netText(); };
-const nearest = () => { let b = null, d = CFG.near; for (const a of [...peers.values(), ...bots]) { const e = dist(a); if (e < d) { d = e; b = a; } } return b; };
+const nearest = () => { if (inside) return [...peers.values()].find(a => a.l === inside.q.key) || null; let b = null, d = CFG.near; for (const a of [...peers.values(), ...bots]) { const e = dist(a); if (e < d) { d = e; b = a; } } return b; };
 $('chatb').onclick = () => chat(nearest()); $('near').onclick = () => chat(nearest());
 $('say').onsubmit = e => {
   e.preventDefault(); const t = $('msg').value.trim(); if (!t) return; $('msg').value = ''; me.say(t); logMsg('Tú', t, 'mine'); const to = talk?.kind === 'peer' ? [talk] : talk ? [] : mates(); for (const m of to) net?.to(m.id, 'c', { t });
@@ -382,11 +385,11 @@ $('say').onsubmit = e => {
 const J = { x: 0, y: 0 }, keys = {}; let sid = null;
 const st = $('stick'); const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } J.x = x; J.y = -y; $('knob').style.transform = `translate(${x * 40}px,${y * 40}px)`; };
 st.onpointerdown = e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); }; st.onpointermove = e => e.pointerId === sid && mv(e); st.onpointerup = st.onpointercancel = () => { sid = null; J.x = J.y = 0; $('knob').style.transform = ''; };
-addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (!/INPUT/.test(e.target.tagName) && mode === 'play' && /^[+-]$/.test(e.key)) zoomBy(e.key === '+' ? .4 : -.4); if (e.key === 'Escape' && open && open !== 'start') show(''); }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (!/INPUT/.test(e.target.tagName) && mode === 'play' && /^[+-]$/.test(e.key)) zoomBy(e.key === '+' ? .4 : -.4); if (e.key === 'Escape') { if (open && open !== 'start') show(''); else if (inside) leaveVenue(); } }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 const locate = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, timeout: 12000 }) : no());
 const view = { pp: CFG.tilt, b: 0, p: CFG.tilt, z: null, dz: 0 }, pts = new Map(); let pinch = 0, dragT = 0;
 const mapEl = $('map');
-mapEl.onpointerdown = e => { pts.set(e.pointerId, [e.clientX, e.clientY]); mapEl.setPointerCapture(e.pointerId); };
+let tap = null; mapEl.onpointerdown = e => { tap = pts.size ? null : [e.clientX, e.clientY, performance.now()]; pts.set(e.pointerId, [e.clientX, e.clientY]); mapEl.setPointerCapture(e.pointerId); };
 // Cámara libre: arrastrar gira y sube o baja, pellizcar o la rueda acerca y aleja, y girar dos dedos rota
 const zoomBy = d => { view.dz = clamp(view.dz + d, (home.pack ? 11 : 2.5) - CFG.zoom, Math.log2(innerHeight * 1.15 / CFG.size)); }, turnBy = (b, p) => { view.b += b; view.p = clamp(view.p + p, 0, 86); };
 let twist = null;
@@ -396,7 +399,7 @@ mapEl.onpointermove = e => {
   if (n === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), w = Math.atan2(b[1] - a[1], b[0] - a[0]) * 57.2958; if (pinch) { zoomBy(Math.log2(d / pinch) * 1.4); turnBy(-turn(twist, w), dy * -.12); } pinch = d; twist = w; }
 };
 const recenter = () => { view.b = view.b + turn(view.b, P.h); view.p = CFG.tilt; view.dz = 0; }; $('recam').onclick = recenter;
-mapEl.onpointerup = mapEl.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; };
+mapEl.onpointerup = mapEl.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && tap && mode === 'play' && !open && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 8 && performance.now() - tap[2] < 400) tapVenue(e.clientX, e.clientY); tap = null; };
 mapEl.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'play') zoomBy(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -600, 600) * .0035); }, { passive: false }); mapEl.oncontextmenu = e => e.preventDefault();
 
 // ---------- Bucle ----------
@@ -431,7 +434,7 @@ function frame(now) {
   requestAnimationFrame(frame); tune(now - last); step(Math.min(.05, (now - last) / 1000), now); last = now;
 }
 function step(dt, now) {
-  const play = mode === 'play';
+  const play = mode === 'play'; if (inside) return stepInside(dt, now);
   if (play && !open) move(dt); else { P.v = me.v = P.t = 0; }
   me.x = P.x; me.y = P.y; me.h = open === 'shop' ? view.b + 180 + Math.sin(now / 1400) * 28 : P.h;
   if (mode === 'start') { me.h = 160; me.emote = now % 9000 < 3600 ? 'wave' : ''; me.until = now + 500; }
@@ -449,15 +452,64 @@ function step(dt, now) {
     const h = innerHeight, wideS = innerWidth >= 900, sheet = open && !wideS ? $(open)?.offsetHeight || 0 : 0, close = open === 'shop' || mode === 'start';
     pad.t += ((sheet ? (h - sheet) * .72 : h * .1) - pad.t) * .16; pad.b += (sheet - pad.b) * .16;
     const z = close ? 19 : CFG.zoom - (S.riding ? .35 : 0) + view.dz, tp = close ? 52 : view.p; view.z = view.z == null ? map.getZoom() : view.z + (z - view.z) * Math.min(1, dt * 5); view.pp = (view.pp ?? CFG.tilt) + (tp - (view.pp ?? CFG.tilt)) * Math.min(1, dt * 5);
-    { const px = (close ? (mode === 'start' ? 74 : 120) : CFG.size * 2 ** Math.max(0, view.z - CFG.zoom)); SCALE = px * 40075016 * Math.cos(H.lat / 57.2958) / 512 / 2 ** view.z / 1.9; }
-    { const k = close ? 0 : clamp((view.z - CFG.zoom) / 1.5, 0, 1); view.e = SCALE * k * k * (3 - 2 * k); }   // de cerca se mira al cuerpo, no a los pies
+    { const px = (close ? (mode === 'start' ? 58 : 96) : CFG.size * 2 ** Math.max(0, view.z - CFG.zoom)); SCALE = px * 40075016 * Math.cos(H.lat / 57.2958) / 512 / 2 ** view.z / 1.5; }
+    { const k = close ? 0 : clamp((view.z - CFG.zoom) / 1.5, 0, 1); view.e = SCALE * .75 * k * k * (3 - 2 * k); }   // de cerca se mira al cuerpo, no a los pies
     map.jumpTo({ center: toLL(P.x, P.y), elevation: view.e, zoom: view.z, bearing: view.b, pitch: view.pp, padding: { top: pad.t, bottom: Math.min(pad.b, h * .8), left: wideS && open ? 460 : 0, right: 0 } });
     me.place(P.x, P.y, play && open !== 'shop'); for (const a of [...bots, ...peers.values()]) a.place(P.x, P.y, play && open !== 'shop');
     $('recam').hidden = !play || !!open || Math.abs(view.dz) < .4 && Math.abs(view.p - CFG.tilt) < 8 && Math.abs(turn(view.b, P.h)) < 100;
     const b = play && !open && nearest(); $('near').hidden = !b; if (b) $('near').textContent = 'Hablar con ' + b.name;
+    if (now - venT > 250) { venT = now; const q = nearVenue(); if (q !== venue) { venue = q; if (q) $('enter').textContent = 'Entrar en ' + q.name; } } $('enter').hidden = !play || !!open || !venue;
   }
   if (play && net) netTick(now);
   if (play && now - saveT > 3000) { saveT = now; const q = toLL(P.x, P.y); S.pos = [q.lng, q.lat]; save(); if (S.day && !S.day.id.startsWith(today())) newDay(); }
+}
+
+// ---------- Bares, discotecas y restaurantes por dentro ----------
+let inside = null, room = null, venue = null, venT = 0; const KINDS = { bar: 'Bar', disco: 'Discoteca', resto: 'Restaurante' }, away = q => Math.hypot(q.x - P.x, q.y - P.y);
+const nearVenue = () => { let b = null, d = CFG.enter; for (const q of streets.venues.values()) { const e = away(q); if (e < d) { d = e; b = q; } } return b; };
+function tapVenue(x, y) { // tocar en el mapa el icono de un local
+  if (!map.getLayer('venues')) return; for (const f of map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: ['venues'] })) {
+    const n = f.properties['name:es'] || f.properties.name, [a, b] = toM(...f.geometry.coordinates), q = [...streets.venues.values()].find(q => q.name === n && Math.hypot(q.x - a, q.y - b) < 25); if (!q) continue;
+    return away(q) < CFG.enter * 1.5 ? enterVenue(q) : toast(`${q.name} está a ${metres(away(q))}. Acércate para entrar.`);
+  }
+}
+function enterVenue(q) {
+  room ||= new Venue($('venue')); room.open(q.kind, q.name, q.key); P.v = me.v = P.t = 0; P.emote = me.emote = ''; const v = room; inside = { q, v, o: '', on: 0 }; for (const a of peers.values()) a.label(); syncRoom(true);
+  inside.me = v.guest('me', S.look, -1); v.go(inside.me, v.freeSeat(false, inside.me)); v.az = .55; v.el = .5; v.focus = null; inside.me.done = m => { inside.o = ''; netT = 0; toast(m.s === 'plato' ? '¡Qué rico! ¿Pides algo más?' : 'Vaso vacío. ¿Otra ronda?'); };
+  $('venue').hidden = $('vpanel').hidden = false; document.body.classList.add('inside'); $('vname').textContent = q.name; $('vsub').textContent = KINDS[q.kind] + ' · toca otro sitio para cambiarte'; goal.hidden = true; for (const b of bots) b.tag.hidden = true;
+  $('vmenu').replaceChildren(...v.menu.map(m => { const b = el('button'), s = el('span'); b.type = 'button'; if (m.p) s.append(el('i', 'coin'), String(m.p)); else s.append('Gratis'); b.append(el('b', '', m.n), s); b.onclick = () => orderItem(m); return b; })); $('vmenu').scrollLeft = 0; danceBtn(); netT = 0;
+}
+function leaveVenue() { inside = null; room.close(); $('venue').hidden = $('vpanel').hidden = true; document.body.classList.remove('inside'); for (const a of peers.values()) a.label(); netT = 0; venue = null; venT = 0; }
+function orderItem(m) {
+  const g = inside.me, v = inside.v; if (g.order) return toast('Ya viene lo que has pedido'); if (S.coins < m.p) return toast(`Te faltan ${m.p - S.coins} monedas`);
+  if (v.seats[g.seat].dance) sit(false); S.coins -= m.p; save(); drawQuest(); v.order(g, m); inside.o = m.id; inside.on++; netT = 0; toast(m.p ? `${m.n}: ahora te lo traen` : 'Marchando un vaso de agua');
+}
+function sit(dance, near) { const { v, me: g } = inside, i = v.freeSeat(dance, g, near); if (i < 0) return toast(dance ? 'La pista está llena' : 'No queda ningún sitio libre'); v.go(g, i); if (v.seats[i].dance) { inside.o = ''; progress('dance', 1); } danceBtn(); netT = 0; }
+function danceBtn() { const { v, me: g } = inside, d = v.seats[g.seat]?.dance; $('vdance').hidden = v.kind !== 'disco'; $('vdance').textContent = d ? 'Sentarme' : 'Bailar en la pista'; $('vdance').onclick = () => sit(!d); }
+function syncRoom(now) { // los jugadores reales que están en el mismo local
+  const { v, q } = inside; for (const a of peers.values()) {
+    const g = v.guests.get(a.id); if (a.l !== q.key) { if (g) v.leave(a.id); continue; } const k = JSON.stringify(a.look), s = a.s % v.seats.length; let h = g;
+    if (!g || g.key !== k) { if (g) v.leave(a.id); h = v.guest(a.id, a.look, s, now || !!g); a.fresh = !!a.o; } else if (g.seat !== s) v.go(g, s);
+    if (a.fresh) { a.fresh = false; if (a.o && !v.seats[s].dance) v.order(h, a.o); }
+    if (inside.me && s === inside.me.seat && a.id < net.id) sit(!!v.seats[s].dance);   // si dos eligen el mismo sitio a la vez, uno se cambia
+  }
+  for (const id of v.guests.keys()) if (id !== 'me' && !id.startsWith('sim') && !peers.has(id)) v.leave(id);
+}
+function stepInside(dt, now) {
+  const { v } = inside; syncRoom(); if (inside.me.key !== JSON.stringify(S.look)) v.redress(inside.me, S.look); v.pad = open ? (innerWidth < 900 ? $(open)?.offsetHeight || 0 : 0) : $('vpanel').offsetHeight; v.tick(dt);
+  for (const a of [me, ...peers.values()]) { const g = v.guests.get(a === me ? 'me' : a.id), q = g && v.screen(g); a.tag.hidden = !q; if (q) { a.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; a.tag.style.zIndex = 500; } }
+  if (net) netTick(now); $('enter').hidden = $('near').hidden = $('recam').hidden = true;
+}
+$('enter').onclick = () => venue && enterVenue(venue); $('vout').onclick = leaveVenue;
+{ const c = $('venue'), at = new Map(); let gap = 0, t0 = null;
+  c.onpointerdown = e => { t0 = at.size ? null : [e.clientX, e.clientY]; at.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); };
+  c.onpointermove = e => { const p = at.get(e.pointerId); if (!p || !inside) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; at.set(e.pointerId, [e.clientX, e.clientY]); if (at.size === 1) return room.turn(dx, dy); const [a, b] = [...at.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) room.zoomBy(d / gap); gap = d; };
+  c.onpointerup = c.onpointercancel = e => {
+    at.delete(e.pointerId); gap = 0; if (!t0 || !inside || e.type !== 'pointerup' || open || Math.hypot(e.clientX - t0[0], e.clientY - t0[1]) > 8) return;
+    for (const a of peers.values()) { const g = room.guests.get(a.id), q = g && room.screen(g, .8); if (q && Math.hypot(q[0] - e.clientX, q[1] - e.clientY) < 34) return chat(a); }   // tocar a un jugador real abre el chat con él
+    const f = room.pick(e.clientX, e.clientY); if (!f) return; const near = room.seats.map((s, i) => [Math.hypot(s.x - f[0], s.z - f[1]), s]).sort((a, b) => a[0] - b[0])[0]; if (near[0] < 1.3) sit(!!near[1].dance, f);
+  };
+  c.addEventListener('wheel', e => { e.preventDefault(); if (inside) room.zoomBy(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -300, 300) * .0015)); }, { passive: false });
 }
 
 // ---------- Inicio: mapa de España ----------
@@ -500,7 +552,7 @@ async function useGps() {
 $('gps').onclick = useGps; $('micb').onclick = async () => { perm('micb', 'wait'); perm('micb', await askMic() ? 'ok' : 'no'); };
 for (const [id, name] of [['gps', 'geolocation'], ['micb', 'microphone']]) navigator.permissions?.query({ name }).then(p => { if (p.state === 'granted') perm(id, 'ok'); if (p.state === 'denied') perm(id, 'no'); }).catch(() => {});
 function drawPresets() { // retratos de los avatares, dibujados una sola vez
-  const W = 150, H2 = 190, rr = new T.WebGLRenderer({ antialias: true, alpha: true }); rr.setSize(W, H2, false); const sc = new T.Scene(), cm = new T.PerspectiveCamera(24, W / H2, .1, 20); cm.position.set(.35, 1.5, 2.75); cm.lookAt(0, 1.4, 0);
+  const W = 150, H2 = 190, rr = new T.WebGLRenderer({ antialias: true, alpha: true }); rr.setSize(W, H2, false); const sc = new T.Scene(), cm = new T.PerspectiveCamera(24, W / H2, .1, 20); cm.position.set(.45, 1.15, 4.6); cm.lookAt(0, .74, 0);
   sc.add(new T.HemisphereLight('#ffffff', '#9fb4c8', 2.6)); const l = new T.DirectionalLight('#fff4dd', 2.2); l.position.set(2, 4, 5); sc.add(l);
   PRESETS.forEach(([n, look], i) => {
     const p = person(look); animate(p, .001, 0); sc.add(p); rr.render(sc, cm); const img = new Image(); img.src = rr.domElement.toDataURL(); img.alt = ''; sc.remove(p);
@@ -531,4 +583,4 @@ $('play').onclick = async () => {
   if (Number.isFinite(x) && Number.isFinite(y) && inSpain(x, y)) { history.replaceState(null, '', location.pathname); liveReady.then(() => { if (live) { placed = 'enlace'; $('gps').hidden = true; choose({ name: 'Punto de encuentro', lng: x, lat: y }); toast('Te han invitado. Entra y aparecerás a su lado.'); } else toast('No llega el mapa del punto de encuentro. Prueba a recargar.'); }); }
 }
 liveReady.then(() => { if (live && choice.pack && mode === 'start') choose(cityOf(choice.cid)); else drawSpain(); }); drawSpain(); drawQuest(); show('start'); requestAnimationFrame(frame);
-window.RealLive = { streets, N, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, friends, get net() { return net; }, toM, target };
+window.RealLive = { streets, N, enterVenue, get inside() { return inside; }, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, friends, get net() { return net; }, toM, target };
