@@ -56,7 +56,7 @@ const style = () => {
   const w = (k = 0) => ['interpolate', ['exponential', 1.6], ['zoom'], 11, ['match', ['get', 'class'], ['motorway', 'trunk'], 2.2 + k, ['primary'], 1.6 + k, .5], 15, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 8 + k, ['secondary', 'tertiary'], 6.5 + k, ['minor'], 4.5 + k, 2.4 + k], 17.5, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 23 + k, ['secondary', 'tertiary'], 19 + k, ['minor'], 14 + k, 7 + k], 20, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary'], 62 + k, ['secondary', 'tertiary'], 50 + k, ['minor'], 38 + k, 18 + k]];
   const all = ['all', surf, cls(...Object.keys(ROADW).filter(k => k !== 'path'))], txt = (c, x = {}) => ({ 'text-color': c, 'text-halo-color': '#0d0f12', 'text-halo-width': 1.6, ...x }), font = { 'text-font': ['Hanken Grotesk'] };
   return {
-    version: 8, sources: { omt: home.pack ? packed(home.pack) : { type: 'vector', url: LIVE_TILES }, zone: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, poi: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
+    version: 8, sky: { 'sky-color': '#0a1c33', 'horizon-color': '#2b4a6b', 'fog-color': '#1f2023', 'sky-horizon-blend': .6, 'horizon-fog-blend': .6, 'fog-ground-blend': .85, 'atmosphere-blend': 0 }, sources: { omt: home.pack ? packed(home.pack) : { type: 'vector', url: LIVE_TILES }, zone: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }, poi: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#1f2023' } },
       L('use', 'fill', 'landuse', { 'fill-color': ['match', ['get', 'class'], ['school', 'university', 'college', 'hospital'], '#26272a', ['pitch', 'track', 'stadium', 'playground'], '#1d3a30', ['cemetery'], '#232d25', '#1f2023'] }),
@@ -68,12 +68,12 @@ const style = () => {
       L('case', 'line', 'transportation', { 'line-color': '#66625c', 'line-width': w(2.4) }, { layout: ln, filter: all, minzoom: 13 }),
       L('road', 'line', 'transportation', { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk'], '#754c51', ['primary'], '#4d3823', ['secondary'], '#2b3423', '#0f1012'], 'line-width': w() }, { layout: ln, filter: all }),
       L('rail', 'line', 'transportation', { 'line-color': '#818181', 'line-width': 1.6, 'line-dasharray': [5, 3] }, { filter: ['all', surf, cls('rail')] }),
-      { id: 'mask', type: 'fill', source: 'zone', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0a2540', 'fill-opacity': .72 } },
+      { id: 'mask', type: 'fill', source: 'zone', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0a2540', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7, .2, 12, .72] } },
       { id: 'ring', type: 'line', source: 'zone', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#8fd3ff', 'line-width': 3 } },
       ...(home.pack ? [{ id: 'dots', type: 'circle', source: 'poi', minzoom: 14.5, paint: { 'circle-radius': 5, 'circle-color': '#9aa3ad', 'circle-stroke-color': '#0a2540', 'circle-stroke-width': 1.2, 'circle-pitch-alignment': 'viewport' } }] : []),
       L('names', 'symbol', 'transportation_name', txt('#d5d5d5'), { minzoom: 14.5, layout: { ...font, 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11, 19, 15], 'text-pitch-alignment': 'map', 'symbol-spacing': 320 } }),
       ...(home.pack ? [{ id: 'pois', type: 'symbol', source: 'poi', minzoom: 16.5, layout: { ...font, 'text-field': ['get', 'n'], 'text-size': 12.5, 'text-anchor': 'top', 'text-offset': [0, .7], 'text-max-width': 9, 'text-optional': true }, paint: txt('#9fc0dc') }] : [venueLayer]),
-      L('places', 'symbol', 'place', txt('#f3f7fb'), { maxzoom: 15.5, filter: cls('suburb', 'quarter', 'town', 'village', 'neighbourhood'), layout: { ...font, 'text-field': ['get', 'name'], 'text-size': 14, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] } })
+      L('places', 'symbol', 'place', txt('#f3f7fb'), { maxzoom: 15.5, filter: cls('country', 'city', 'suburb', 'quarter', 'town', 'village', 'neighbourhood'), layout: { ...font, 'text-field': ['coalesce', ['get', 'name:es'], ['get', 'name']], 'text-size': 14, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] } })
     ]
   };
 };
@@ -99,7 +99,7 @@ const showPois = () => map.getSource('poi')?.setData({ type: 'FeatureCollection'
 let home = S.home || { ...CITIES[S.city], pack: S.city };
 if (!CITIES[S.city]) S.city = 'madrid';
 setHome(home.lng, home.lat);
-const map = new maplibregl.Map({ container: 'map', style: style(), center: [home.lng, home.lat], zoom: CFG.zoom, pitch: CFG.tilt, minZoom: 11, maxZoom: 20.5, maxPitch: 60, interactive: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio, 2), canvasContextAttributes: { antialias: true }, fadeDuration: 150, localIdeographFontFamily: '"Hanken Grotesk",sans-serif' });
+const map = new maplibregl.Map({ container: 'map', style: style(), center: [home.lng, home.lat], zoom: CFG.zoom, pitch: CFG.tilt, minZoom: 1, maxZoom: 24, maxPitch: 86, centerClampedToGround: false, interactive: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio, 2), canvasContextAttributes: { antialias: true }, fadeDuration: 150, localIdeographFontFamily: '"Hanken Grotesk",sans-serif' });
 
 // ---------- Mundo 3D ----------
 const scene = new T.Scene(), world = new T.Group(); world.rotation.x = Math.PI / 2; scene.add(world);
@@ -122,12 +122,14 @@ class Actor {
   tick(dt, ox, oy) {
     const far = Math.hypot(this.x - ox, this.y - oy) > 900; this.g.visible = !far;
     this.g.position.set(this.x - ox, 0, -(this.y - oy)); this.g.rotation.y = Math.PI - this.h * Math.PI / 180;
+    if (this !== me && mode === 'play' && view.z < 14.5) this.g.visible = false;   // desde muy lejos solo se ve tu avatar
     if (far) return; this.g.scale.setScalar(SCALE * (this.big ? .62 : 1));
     if (this.emote && performance.now() > this.until) this.emote = '';
     animate(this.p, dt, this.c ? 0 : this.v / 4, this.emote, this.c?.userData.open);
     if (this.c) for (const w of this.c.userData.wheels) w.rotation.x += this.v * dt * .4;
   }
   place(ox, oy, show) {
+    if (this.kind === 'bot' && view.z < 14.5) show = false;
     const d = Math.hypot(this.x - ox, this.y - oy), q = show && (this.kind !== 'bot' || d < 95) && proj(this.x - ox, this.y - oy, SCALE * (this.big ? 1.25 : 2.1));
     this.tag.hidden = !q; if (q) { this.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; this.tag.style.zIndex = 500 - (d | 0); }
   }
@@ -156,7 +158,7 @@ map.on('styleimagemissing', e => { if (e.id.startsWith('venue:')) venueIcon(e.id
 map.on('style.load', () => { if (!map.getLayer('actors')) map.addLayer(layer3d); zone(); showPois(); });
 function zone() {
   const c = [], R = S.radius * 1000; for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.28319, q = toLL(Math.cos(a) * R, Math.sin(a) * R); c.push([q.lng, q.lat]); }
-  const o = [[home.lng - 1, home.lat - 1], [home.lng + 1, home.lat - 1], [home.lng + 1, home.lat + 1], [home.lng - 1, home.lat + 1], [home.lng - 1, home.lat - 1]];
+  const o = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
   map.getSource('zone')?.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [o, c] } }, { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } }] });
 }
 
@@ -313,7 +315,7 @@ function show(id) { open = id; $$('.sheet').forEach(s => s.classList.toggle('ope
 $$('.x').forEach(b => b.onclick = () => show(''));
 $$('[data-open]').forEach(b => b.onclick = () => b.dataset.open === 'overview' ? overview(true) : show(b.dataset.open));
 $('wallet').onclick = () => show('shop'); $('quest').onclick = () => show('missions');
-function overview(on) { mode = on ? 'over' : 'play'; document.body.classList.toggle('over', on); if (on) { const R = S.radius * 1000, a = toLL(-R, -R), b = toLL(R, R); map.easeTo({ ...map.cameraForBounds([a, b], { padding: { top: 60, bottom: 130, left: 14, right: 14 } }), pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 900 }); } else view.z = null; }
+function overview(on) { mode = on ? 'over' : 'play'; document.body.classList.toggle('over', on); if (on) { const R = S.radius * 1000, a = toLL(-R, -R), b = toLL(R, R); map.easeTo({ ...map.cameraForBounds([a, b], { padding: { top: 60, bottom: 130, left: 14, right: 14 } }), pitch: 0, bearing: 0, elevation: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 900 }); } else view.z = null; }
 $('ovclose').onclick = () => overview(false);
 function drawSettings() { $('radius').value = S.radius; $('rtxt').textContent = String(S.radius).replace('.', ',') + ' km'; netText(); }
 $('radius').oninput = e => { S.radius = +e.target.value; $('rtxt').textContent = String(S.radius).replace('.', ',') + ' km'; const d = Math.hypot(P.x, P.y), R = S.radius * 1000 - 5; if (d > R) { P.x *= R / d; P.y *= R / d; gridAt = null; } zone(); save(); };
@@ -335,14 +337,22 @@ $('say').onsubmit = e => {
 const J = { x: 0, y: 0 }, keys = {}; let sid = null;
 const st = $('stick'); const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } J.x = x; J.y = -y; $('knob').style.transform = `translate(${x * 40}px,${y * 40}px)`; };
 st.onpointerdown = e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); }; st.onpointermove = e => e.pointerId === sid && mv(e); st.onpointerup = st.onpointercancel = () => { sid = null; J.x = J.y = 0; $('knob').style.transform = ''; };
-addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (e.key === 'Escape' && open && open !== 'start') show(''); }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (!/INPUT/.test(e.target.tagName) && mode === 'play' && /^[+-]$/.test(e.key)) zoomBy(e.key === '+' ? .4 : -.4); if (e.key === 'Escape' && open && open !== 'start') show(''); }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 const locate = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, timeout: 12000 }) : no());
 const view = { pp: CFG.tilt, b: 0, p: CFG.tilt, z: null, dz: 0 }, pts = new Map(); let pinch = 0, dragT = 0;
 const mapEl = $('map');
 mapEl.onpointerdown = e => { pts.set(e.pointerId, [e.clientX, e.clientY]); mapEl.setPointerCapture(e.pointerId); };
-mapEl.onpointermove = e => { const p = pts.get(e.pointerId); if (!p || mode !== 'play') return; if (pts.size === 1) { view.b += (e.clientX - p[0]) * -.32; view.p = clamp(view.p - (e.clientY - p[1]) * .14, 0, 58); dragT = performance.now(); } pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) view.dz = clamp(view.dz + Math.log2(d / pinch), -2.4, 1.8); pinch = d; } };
+// Cámara libre: arrastrar gira y sube o baja, pellizcar o la rueda acerca y aleja, y girar dos dedos rota
+const zoomBy = d => { view.dz = clamp(view.dz + d, (home.pack ? 11 : 2.5) - CFG.zoom, Math.log2(innerHeight * 1.15 / CFG.size)); }, turnBy = (b, p) => { view.b += b; view.p = clamp(view.p + p, 0, 86); };
+let twist = null;
+mapEl.onpointermove = e => {
+  const p = pts.get(e.pointerId); if (!p || mode !== 'play') return; const n = pts.size, dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (n === 1) return turnBy(dx * -.4, dy * -.25);
+  if (n === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), w = Math.atan2(b[1] - a[1], b[0] - a[0]) * 57.2958; if (pinch) { zoomBy(Math.log2(d / pinch) * 1.4); turnBy(-turn(twist, w), dy * -.12); } pinch = d; twist = w; }
+};
+const recenter = () => { view.b = view.b + turn(view.b, P.h); view.p = CFG.tilt; view.dz = 0; }; $('recam').onclick = recenter;
 mapEl.onpointerup = mapEl.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; };
-mapEl.addEventListener('wheel', e => { view.dz = clamp(view.dz - e.deltaY * .0016, -2.4, 1.8); }, { passive: true });
+mapEl.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'play') zoomBy(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * .0025); }, { passive: false }); mapEl.oncontextmenu = e => e.preventDefault();
 
 // ---------- Bucle ----------
 const unitTile = () => 40075016 * Math.cos(H.lat / 57.2958) / 2 ** 14;   // metros que mide una tesela
@@ -350,6 +360,7 @@ let last = performance.now(), edgeT = 0, saveT = 0, pad = { t: 0, b: 0 }; const 
 const N = { x: 0, y: 0 };   // punto exacto sobre la calle; el avatar lo sigue suavizado
 function move(dt) {
   let jx = J.x, jy = J.y; if (keys.w || keys.arrowup) jy = 1; if (keys.s || keys.arrowdown) jy = -1; if (keys.a || keys.arrowleft) jx = -1; if (keys.d || keys.arrowright) jx = 1;
+  if (keys.q) turnBy(-110 * dt, 0); if (keys.e) turnBy(110 * dt, 0); if (keys.r) turnBy(0, 60 * dt); if (keys.f) turnBy(0, -60 * dt);
   const top = S.riding ? CFG.speeds[S.car] : CFG.walk, l = Math.min(1, Math.hypot(jx, jy)), sp = l > .12 ? top * l : 0;
   P.t = (P.t || 0) + (sp - (P.t || 0)) * (1 - Math.exp(-dt * 9)); if (P.t < .05) P.t = 0;   // arranca y frena sin tirones
   if (sp) { const a = Math.atan2(jx, jy) + view.b / 57.2958; P.dx = Math.sin(a); P.dy = Math.cos(a); P.emote = me.emote = ''; }
@@ -384,17 +395,19 @@ function step(dt, now) {
   me.tick(dt, P.x, P.y); bots.forEach((b, i) => { botTick(b, dt, i); b.tick(dt, P.x, P.y); });
   for (const a of peers.values()) { const f = Math.min(1, dt * 7), d = Math.hypot(a.tx - a.x, a.ty - a.y); if (d > 250) { a.x = a.tx; a.y = a.ty; } else { a.x += (a.tx - a.x) * f; a.y += (a.ty - a.y) * f; } a.h += turn(a.h, a.th) * f; a.tick(dt, P.x, P.y); }
   let n = 0; if (play) coins = coins.filter(c => { const d = Math.hypot(c[0] - P.x, c[1] - P.y); if (d < CFG.coinReach + (S.riding ? 5 : 0)) { S.coins += CFG.coin; S.day.got.push(c[2]); progress('coins', 1); return false; } if (d < 700 && n < COINS) { O.position.set(c[0] - P.x, .62 * SCALE + Math.sin(now / 350 + c[0]) * .08 * SCALE, P.y - c[1]); O.rotation.y = now / 500 + c[1]; O.scale.setScalar(SCALE * 1.05); O.updateMatrix(); coinI.setMatrixAt(n++, O.matrix); } return true; });
-  coinI.count = n; coinI.instanceMatrix.needsUpdate = true;
-  const g = play && target(); beam.visible = !!g;
+  if (view.z < 14.5) n = 0; coinI.count = n; coinI.instanceMatrix.needsUpdate = true;
+  const g = play && target(); beam.visible = !!g && view.z >= 14.5;
   if (g) { const [x, y] = toM(...g.at), dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy); beam.position.set(dx, 0, -dy); beam.scale.setScalar(SCALE * .6); beam.userData.ring.rotation.z = now / 900; if (!$('quest').dataset.free) { $('qsub').textContent = 'A ' + metres(d); $('qarrow').style.transform = `rotate(${Math.atan2(dx, dy) * 57.2958 - view.b}deg)`; } if (d < CFG.visitReach) progress('visit', 1, g); goalT.textContent = g.t.replace(/^(Visita|Llega hasta) /, ''); const q = d < 900 && proj(dx, dy, SCALE * 2); goal.hidden = !q || !!open; if (q) goal.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; } else if (mode !== 'over') { goal.hidden = true; $('qarrow').style.transform = ''; }
   if (mode === 'over') { const pin = (e, x, y) => { const q = map.project(toLL(x, y)); e.hidden = false; e.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`; }; pin(me.tag, P.x, P.y); const t = target(); goal.hidden = !t; if (t) pin(goal, ...toM(...t.at)); for (const a of [...bots, ...peers.values()]) a.tag.hidden = true; }
   else {
     const h = innerHeight, wideS = innerWidth >= 900, sheet = open && !wideS ? $(open)?.offsetHeight || 0 : 0, close = open === 'shop' || mode === 'start';
     pad.t += ((sheet ? (h - sheet) * .72 : h * .1) - pad.t) * .16; pad.b += (sheet - pad.b) * .16;
     const z = close ? 19 : CFG.zoom - (S.riding ? .35 : 0) + view.dz, tp = close ? 52 : view.p; view.z = view.z == null ? map.getZoom() : view.z + (z - view.z) * Math.min(1, dt * 5); view.pp = (view.pp ?? CFG.tilt) + (tp - (view.pp ?? CFG.tilt)) * Math.min(1, dt * 5);
-    { const px = (close ? (mode === 'start' ? 74 : 120) : CFG.size * (1 + Math.max(0, view.dz) * .25)); SCALE = px * 40075016 * Math.cos(H.lat / 57.2958) / 512 / 2 ** view.z / 1.9; }
-    map.jumpTo({ center: toLL(P.x, P.y), zoom: view.z, bearing: view.b, pitch: view.pp, padding: { top: pad.t, bottom: Math.min(pad.b, h * .8), left: wideS && open ? 460 : 0, right: 0 } });
+    { const px = (close ? (mode === 'start' ? 74 : 120) : CFG.size * 2 ** Math.max(0, view.z - CFG.zoom)); SCALE = px * 40075016 * Math.cos(H.lat / 57.2958) / 512 / 2 ** view.z / 1.9; }
+    { const k = close ? 0 : clamp((view.z - CFG.zoom) / 1.5, 0, 1); view.e = SCALE * k * k * (3 - 2 * k); }   // de cerca se mira al cuerpo, no a los pies
+    map.jumpTo({ center: toLL(P.x, P.y), elevation: view.e, zoom: view.z, bearing: view.b, pitch: view.pp, padding: { top: pad.t, bottom: Math.min(pad.b, h * .8), left: wideS && open ? 460 : 0, right: 0 } });
     me.place(P.x, P.y, play && open !== 'shop'); for (const a of [...bots, ...peers.values()]) a.place(P.x, P.y, play && open !== 'shop');
+    $('recam').hidden = !play || !!open || Math.abs(view.dz) < .4 && Math.abs(view.p - CFG.tilt) < 8 && Math.abs(turn(view.b, P.h)) < 100;
     const b = play && !open && nearest(); $('near').hidden = !b; if (b) $('near').textContent = 'Hablar con ' + b.name;
   }
   if (play && now - netT > 120) { netT = now; sendState(); }
