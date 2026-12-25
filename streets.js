@@ -16,9 +16,9 @@ export class Streets {
   async read(tx, ty, c, run) {
     const data = await this.load(tx, ty); if (run !== this.run || !data.byteLength) return;
     const n = 2 ** Z, ll = (a, b) => [a / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * b / n))) * 180 / Math.PI], [ox, oy] = this.toM(...ll(tx, ty)), k = (this.toM(...ll(tx + 1, ty))[0] - ox) / E, L = new VectorTile(new PbfReader(new Uint8Array(data))).layers, l = L.transportation;
-    const segs = [], grid = new Map();
+    const segs = [], grid = new Map(); let t0 = performance.now(); const pause = async () => { if (performance.now() - t0 > 6) { await new Promise(r => setTimeout(r)); t0 = performance.now(); } return run !== this.run; };   // por trozos, para no parar la imagen
     for (let i = 0; i < (l?.length || 0); i++) {
-      const f = l.feature(i), cl = f.properties.class, w = ROADW[cl]; if (!w || f.type !== 2) continue; const air = !!f.properties.brunnel;
+      if (await pause()) return; const f = l.feature(i), cl = f.properties.class, w = ROADW[cl]; if (!w || f.type !== 2) continue; const air = !!f.properties.brunnel;
       for (const r of f.loadGeometry()) {
         let len = 0; const p = r.map(q => [ox + q.x * k, oy - q.y * k]); for (let j = 1; j < r.length; j++) {
           len += Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]);
@@ -34,22 +34,23 @@ export class Streets {
       const f = L[name].feature(i), q = f.properties; if (f.type !== 3 || q.render_min_height > 3 || q.brunnel === 'tunnel' || q.intermittent) continue;
       const id = {};   // una entrada por contorno: en el centro de una ciudad un solo elemento junta miles de edificios
       for (const g of f.loadGeometry()) {
+        if (await pause()) return;
         const r = new Float32Array(g.length * 2); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; g.forEach((q, j) => { const X = r[2 * j] = ox + q.x * k, Y = r[2 * j + 1] = oy - q.y * k; a = Math.min(a, X); c = Math.max(c, X); b = Math.min(b, Y); d = Math.max(d, Y); });
         cells(a, b, c, d, u => { let z = this.solid.get(u); if (!z) this.solid.set(u, z = []); z.push({ id, r, a, b, c, d }); });
       }
     }
     // cruces: donde dos calles se tocan, aunque el mapa no traiga un vértice ahí
     const seen = new Set(); let id = 0; for (const s of segs) s.i = id++;
-    for (const g of grid.values()) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+    for (const g of grid.values()) { if (await pause()) return; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
       const s = g[i], q = g[j], key = s.i * 1e6 + q.i; if (seen.has(key)) continue; seen.add(key);
       const dx = s.B[0] - s.A[0], dy = s.B[1] - s.A[1], ex = q.B[0] - q.A[0], ey = q.B[1] - q.A[1], det = dx * ey - dy * ex; if (Math.abs(det) < .02 * s.len * q.len) continue;
       const fx = q.A[0] - s.A[0], fy = q.A[1] - s.A[1], t = (fx * ey - fy * ex) / det, u = (fx * dy - fy * dx) / det, et = .7 / s.len, eu = .7 / q.len; if (t < -et || t > 1 + et || u < -eu || u > 1 + eu) continue;
       const end = t < et || t > 1 - et || u < eu || u > 1 - eu; if (s.air !== q.air && !end || s.air && q.air && !end) continue; // por un puente no se baja a la calle de debajo
       s.cut.push(Math.max(0, Math.min(1, t))); q.cut.push(Math.max(0, Math.min(1, u)));
-    }
+    } }
     const node = (x, y) => { const X = x + ox, Y = y + oy; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const m = this.nodes.get((Math.round(X) + a) + ',' + (Math.round(Y) + b)); if (m && Math.hypot(m.x - X, m.y - Y) < .75) return m; } const m = { x: X, y: Y, to: [] }; this.nodes.set(Math.round(X) + ',' + Math.round(Y), m); return m; }, S = E * k;
     const link = (a, b, w) => { const e = { a, b, w, len: Math.hypot(a.x - b.x, a.y - b.y) }; a.to.push({ n: b, len: e.len, e }); b.to.push({ n: a, len: e.len, e }); cells(a.x, a.y, b.x, b.y, q => { let z = this.cells.get(q); if (!z) this.cells.set(q, z = []); z.push(e); }); };
-    for (const s of segs) { s.cut.sort((a, b) => a - b); let p = null; for (const t of s.cut) { const x = s.A[0] + (s.B[0] - s.A[0]) * t, y = s.A[1] + (s.B[1] - s.A[1]) * t, m = node(x, y); if (p && p !== m) link(p, m, s.w); p = m;
+    for (const s of segs) { if (await pause()) return; s.cut.sort((a, b) => a - b); let p = null; for (const t of s.cut) { const x = s.A[0] + (s.B[0] - s.A[0]) * t, y = s.A[1] + (s.B[1] - s.A[1]) * t, m = node(x, y); if (p && p !== m) link(p, m, s.w); p = m;
       const side = x < .3 ? 'v' + tx + '/' + ty : x > S - .3 ? 'v' + (tx + 1) + '/' + ty : y > -.3 ? 'h' + tx + '/' + ty : y < -S + .3 ? 'h' + tx + '/' + (ty + 1) : ''; if (side) { let z = this.border.get(side); if (!z) this.border.set(side, z = new Set()); for (const o of z) if (o !== m && Math.hypot(o.x - m.x, o.y - m.y) < 2 && !m.to.some(q => q.n === o)) link(m, o, s.w); z.add(m); } } }
     this.changed = true; this.stop();
   }
