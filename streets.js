@@ -7,7 +7,7 @@ const cells = (x0, y0, x1, y1, f) => { for (let u = Math.floor(Math.min(x0, x1) 
 
 export class Streets {
   constructor(load, toM) { this.load = load; this.toM = toM; this.reset(); }
-  reset() { this.tiles = new Map(); this.cells = new Map(); this.nodes = new Map(); this.border = new Map(); this.run = {}; this.stop(); this.edge = null; }
+  reset() { this.tiles = new Map(); this.cells = new Map(); this.nodes = new Map(); this.border = new Map(); this.run = {}; this.stop(); this.edge = null; this.free = false; }
   stop() { this.plan = null; }
   update(lng, lat, side) {
     const n = 2 ** Z, fx = (lng + 180) / 360 * n, fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n, r = 800 / side, run = this.run;
@@ -65,9 +65,25 @@ export class Streets {
     if (!best || best.g < -6) return null; const path = []; for (let n = best.n; n; n = prev.get(n).n) path.unshift({ n, e: prev.get(n).e, x: n.x, y: n.y }); return path;
   }
   walk(x, y, vx, vy, dist) { // avanza `dist` metros
-    const p = this.plan; if (!p || !p.path.length || p.vx * vx + p.vy * vy < .985 || p.left < 0) { const path = this.route(x, y, vx, vy); this.plan = path && { path, vx, vy, left: 90 }; if (!path) return { x, y }; }
+    const p = this.plan; if (!p || !p.path.length || p.vx * vx + p.vy * vy < .985 || p.left < 0) { const path = this.route(x, y, vx, vy); this.plan = path && { path, vx, vy, left: 90 }; if (!path) { if (this.edge) return { x, y }; this.free = true; return { x: x + vx * dist, y: y + vy * dist }; } }   // sin calles cerca se anda campo a través
     const q = this.plan; q.left -= dist;
     while (dist > 1e-6 && q.path.length) { const t = q.path[0], d = Math.hypot(t.x - x, t.y - y); this.edge = t.e; if (d > dist) { x += (t.x - x) / d * dist; y += (t.y - y) / d * dist; dist = 0; } else { x = t.x; y = t.y; dist -= d; q.path.shift(); } }
     return { x, y };
   }
+}
+
+// Población más cercana a un punto, sacada del propio mapa. A distancias parecidas gana la más grande.
+export async function nearestTown(url, lng, lat, ok = () => true) {
+  const z = 10, n = 2 ** z, fx = (lng + 180) / 360 * n, fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n, W = { city: 2.5, town: 1.6, village: 1 };
+  const look = async (x, y) => {
+    const r = await fetch(url.replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) return []; const l = new VectorTile(new PbfReader(new Uint8Array(await r.arrayBuffer()))).layers.place, out = [];
+    for (let i = 0; i < (l?.length || 0); i++) {
+      const f = l.feature(i), w = W[f.properties.class], name = f.properties['name:es'] || f.properties.name; if (!w || !name || f.type !== 1) continue;
+      const q = f.loadGeometry()[0][0], a = x + q.x / f.extent, b = y + q.y / f.extent, p = { name, lng: a / n * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * b / n))) * 180 / Math.PI };
+      if (ok(p.lng, p.lat)) out.push({ p, d: Math.hypot(a - fx, b - fy) / w });
+    }
+    return out;
+  };
+  const X = Math.floor(fx), Y = Math.floor(fy), best = a => a.sort((s, t) => s.d - t.d)[0]?.p || null, own = best(await look(X, Y)); if (own) return own;
+  const all = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i || j) all.push(look(X + i, Y + j).catch(() => [])); return best((await Promise.all(all)).flat());
 }

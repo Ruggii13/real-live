@@ -1,5 +1,5 @@
 import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js';
-import { Streets, ROADW } from './streets.js';
+import { Streets, ROADW, nearestTown } from './streets.js';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -146,7 +146,7 @@ function zone() {
 let lines = [], coins = [], gridAt = null, gridT = 0;
 function readStreets() {
   const all = streets.lines; if (!all.length) return; lines = []; const spots = new Map(), day = today();
-  if (!gridAt) { const q = streets.snap(P.x, P.y); if (q) { P.x = N.x = q.x; P.y = N.y = q.y; streets.edge = q.e; streets.stop(); } }   // siempre se empieza en una calle
+  if (!gridAt) { const q = streets.snap(P.x, P.y); if (q && (!streets.free || q.d < 60)) { P.x = N.x = q.x; P.y = N.y = q.y; streets.edge = q.e; streets.stop(); } }   // siempre se empieza en una calle
   for (const l of all) {
     const p = l.p; if (!/^(minor|tertiary|secondary|service|path)$/.test(l.cl) || !p.some(q => Math.hypot(q[0] - P.x, q[1] - P.y) < 750)) continue;
     let len = 0, next = 30; for (let i = 1; i < p.length; i++) {
@@ -393,12 +393,18 @@ function drawSpain() {
   if (!choice.pack) put(el('i', 'pin'), choice.lng, choice.lat);
   $('where').textContent = (choice.pack ? `${choice.name}, ${choice.spot}.` : `${choice.name}.`) + (live ? ' Toca cualquier punto de España para empezar ahí.' : ' En esta prueba hay cinco ciudades.');
 }
-$('spain').onclick = e => { if (!live) return; const r = $('spain').firstChild.getBoundingClientRect(), [x, y] = UN(VB[0] + (e.clientX - r.left) / r.width * VB[2], VB[1] + (e.clientY - r.top) / r.height * VB[3]); if (!inSpain(x, y)) return toast('Por ahora el juego solo funciona en España'); choose({ name: 'Punto elegido', lng: x, lat: y }); };
+$('spain').onclick = e => { if (!live) return; const r = $('spain').firstChild.getBoundingClientRect(), [x, y] = UN(VB[0] + (e.clientX - r.left) / r.width * VB[2], VB[1] + (e.clientY - r.top) / r.height * VB[3]); if (!inSpain(x, y)) return toast('Por ahora el juego solo funciona en España'); pickTown(x, y); };
+let picking = 0;
+async function pickTown(lng, lat) { // en el mapa pequeño se toca a ojo: se empieza en la población más cercana, no en mitad del campo
+  const n = ++picking; $('where').textContent = 'Buscando la población más cercana…'; $('play').disabled = true;
+  const t = await nearestTown(liveUrl, lng, lat, inSpain).catch(() => null); if (n !== picking) return; $('play').disabled = false;
+  if (t) choose(t); else { drawSpain(); toast('No hay ninguna población cerca. Toca otro punto.'); }
+}
 async function go(c) {
   home = c; setHome(c.lng, c.lat); P.x = P.y = N.x = N.y = 0; gridAt = null; coins = []; lines = []; bots.forEach(b => { b.x = b.y = 1e6; b.l = null; });
   streets.reset(); pois = []; map.jumpTo({ center: [c.lng, c.lat] }); map.setStyle(style(), { diff: false });
 }
-function choose(c) { choice = c; drawSpain(); go(c); }
+function choose(c) { picking++; $('play').disabled = false; choice = c; drawSpain(); go(c); }
 $('gps').onclick = async () => { $('gps').disabled = true; try { const c = await locate(); await liveReady; if (!inSpain(c.longitude, c.latitude)) toast('Por ahora el juego solo funciona en España'); else if (!live) toast('No llega el mapa de tu zona. Elige una de las cinco ciudades.'); else choose({ name: 'Tu ubicación', lng: c.longitude, lat: c.latitude }); } catch { toast('Aquí no se puede leer el GPS. Elige una de las ciudades del mapa.'); } $('gps').disabled = false; };
 async function livePois() { // en vivo, los lugares salen del propio mapa cargado
   await new Promise(r => { const t = setTimeout(r, 9000), f = () => map.isSourceLoaded('omt') ? (clearTimeout(t), r()) : setTimeout(f, 200); f(); });
