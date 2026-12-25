@@ -352,7 +352,7 @@ mapEl.onpointermove = e => {
 };
 const recenter = () => { view.b = view.b + turn(view.b, P.h); view.p = CFG.tilt; view.dz = 0; }; $('recam').onclick = recenter;
 mapEl.onpointerup = mapEl.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; };
-mapEl.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'play') zoomBy(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * .0025); }, { passive: false }); mapEl.oncontextmenu = e => e.preventDefault();
+mapEl.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'play') zoomBy(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -600, 600) * .0035); }, { passive: false }); mapEl.oncontextmenu = e => e.preventDefault();
 
 // ---------- Bucle ----------
 const unitTile = () => 40075016 * Math.cos(H.lat / 57.2958) / 2 ** 14;   // metros que mide una tesela
@@ -397,7 +397,7 @@ function step(dt, now) {
   let n = 0; if (play) coins = coins.filter(c => { const d = Math.hypot(c[0] - P.x, c[1] - P.y); if (d < CFG.coinReach + (S.riding ? 5 : 0)) { S.coins += CFG.coin; S.day.got.push(c[2]); progress('coins', 1); return false; } if (d < 700 && n < COINS) { O.position.set(c[0] - P.x, .62 * SCALE + Math.sin(now / 350 + c[0]) * .08 * SCALE, P.y - c[1]); O.rotation.y = now / 500 + c[1]; O.scale.setScalar(SCALE * 1.05); O.updateMatrix(); coinI.setMatrixAt(n++, O.matrix); } return true; });
   if (view.z < 14.5) n = 0; coinI.count = n; coinI.instanceMatrix.needsUpdate = true;
   const g = play && target(); beam.visible = !!g && view.z >= 14.5;
-  if (g) { const [x, y] = toM(...g.at), dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy); beam.position.set(dx, 0, -dy); beam.scale.setScalar(SCALE * .6); beam.userData.ring.rotation.z = now / 900; if (!$('quest').dataset.free) { $('qsub').textContent = 'A ' + metres(d); $('qarrow').style.transform = `rotate(${Math.atan2(dx, dy) * 57.2958 - view.b}deg)`; } if (d < CFG.visitReach) progress('visit', 1, g); goalT.textContent = g.t.replace(/^(Visita|Llega hasta) /, ''); const q = d < 900 && proj(dx, dy, SCALE * 2); goal.hidden = !q || !!open; if (q) goal.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; } else if (mode !== 'over') { goal.hidden = true; $('qarrow').style.transform = ''; }
+  if (g) { const [x, y] = toM(...g.at), dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy); beam.position.set(dx, 0, -dy); beam.scale.setScalar(SCALE * .6); beam.userData.ring.rotation.z = now / 900; if (!$('quest').dataset.free) { $('qsub').textContent = 'A ' + metres(d); $('qarrow').style.transform = `rotate(${Math.atan2(dx, dy) * 57.2958 - view.b}deg)`; } if (d < CFG.visitReach) progress('visit', 1, g); goalT.textContent = g.t.replace(/^(Visita|Llega hasta) /, ''); const q = d < 900 && view.z > 13 && proj(dx, dy, SCALE * 2); goal.hidden = !q || !!open; if (q) goal.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; } else if (mode !== 'over') { goal.hidden = true; $('qarrow').style.transform = ''; }
   if (mode === 'over') { const pin = (e, x, y) => { const q = map.project(toLL(x, y)); e.hidden = false; e.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`; }; pin(me.tag, P.x, P.y); const t = target(); goal.hidden = !t; if (t) pin(goal, ...toM(...t.at)); for (const a of [...bots, ...peers.values()]) a.tag.hidden = true; }
   else {
     const h = innerHeight, wideS = innerWidth >= 900, sheet = open && !wideS ? $(open)?.offsetHeight || 0 : 0, close = open === 'shop' || mode === 'start';

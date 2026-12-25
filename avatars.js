@@ -32,8 +32,8 @@ export function person(look) {
   const pants = mat(suit ? '#2a2348' : look.pants || '#284b8f'), shoe = mat('#ffffff'), dark = mat('#2b1a17');
   const limb = (x, y, len, r, m, end, em) => { const j = new T.Group(); j.position.set(x, y, 0); add(j, cap(r, len), m, 0, -len / 2 - r * .4, 0); add(j, end, em, 0, -len - r * 1.1, end === sph(.085) ? 0 : .05); body.add(j); return j; };
   const lL = limb(-.12, .72, .46, .1, pants, box(.19, .13, .36), shoe), lR = limb(.12, .72, .46, .1, pants, box(.19, .13, .36), shoe);
-  const torso = add(body, g('torso', () => new T.LatheGeometry([[0, .62], [.2, .62], [.225, .68], [.215, .85], [.24, 1.05], [.275, 1.22], [.26, 1.33], [.17, 1.4], [.08, 1.43], [0, 1.43]].map(q => new T.Vector2(...q)), 28)), shirt); torso.scale.set(1.08, 1, .72);
-  const hip = add(body, sph(.23), pants, 0, .68, 0); hip.scale.set(1.04, .62, .74); add(body, cyl(.236, .236, .05), mat('#3b2a20'), 0, .7, 0).scale.z = .72;
+  const torso = add(body, g('torso', () => new T.LatheGeometry([[0, .61], [.236, .61], [.238, .68], [.222, .85], [.24, 1.05], [.275, 1.22], [.26, 1.33], [.17, 1.4], [.08, 1.43], [0, 1.43]].map(q => new T.Vector2(...q)), 28)), shirt); torso.scale.set(1.08, 1, .72);
+  const hip = add(body, sph(.23), pants, 0, .68, 0); hip.scale.set(1.0, .62, .7);
   if (look.shirt === 'rayas') for (const y of [.86, 1.02, 1.18]) { const s = add(body, cyl(.29, .28, .06), mat('#0f8fb3'), 0, y, 0); s.scale.set(y < 1 ? .88 : 1.03, 1, .72); }
   if (suit) { add(body, box(.2, .34, .06), mat('#fff'), 0, 1.14, .21); add(body, box(.07, .3, .05), mat('#f2553d'), 0, 1.12, .25); }
   const aL = limb(-.33, 1.3, .42, .075, shirt, sph(.085), skin), aR = limb(.33, 1.3, .42, .075, shirt, sph(.085), skin);
