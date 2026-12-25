@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Real Live</title>
+<meta name="claude:search" content="Real Live es el prototipo jugable de un juego móvil en tercera persona sobre el mapa real de ciudades españolas, al estilo de Pokémon GO. Se mueve un avatar 3D con joystick por calles y edificios reales, con un límite de 5 km. Incluye misiones diarias, monedas, tienda de ropa y coches, vecinos simulados, y chat y voz con otros jugadores conectados.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="intro">
+<div id="map" aria-label="Mapa de la ciudad en 3D"></div>
+<div id="tags"></div>
+
+<div id="hud">
+  <div id="top">
+    <button id="wallet" type="button" aria-label="Monedas. Abrir tienda"><i class="coin"></i><b id="coins">0</b></button>
+    <button id="quest" type="button"><span id="qarrow"><svg viewBox="0 0 24 24"><path d="M12 2l8 19-8-5-8 5z"/></svg></span><span><b id="qtitle">Misiones</b><small id="qsub"></small></span></button>
+  </div>
+  <div id="side">
+    <button data-open="overview" type="button"><svg viewBox="0 0 24 24"><path d="M9 4L3 6.5v14L9 18l6 2.5 6-2.500v-14L15 6.500zM9 4v14M15 6.500v14"/></svg><span>Mapa</span></button>
+    <button data-open="shop" type="button"><svg viewBox="0 0 24 24"><path d="M8 4l4 3 4-3 5 4-3 4-1-1v10H7V11l-1 1-3-4z"/></svg><span>Tienda</span></button>
+    <button data-open="settings" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg><span>Ajustes</span></button>
+  </div>
+  <div id="stick" aria-label="Joystick"><i id="knob"></i></div>
+  <button id="near" type="button" hidden></button>
+  <div id="acts">
+    <button id="ride" type="button" hidden><svg viewBox="0 0 24 24"><path d="M3 15v-3l2.500-5h11L20 12l1 1v3H3zM5 12h14"/><circle cx="7.500" cy="16.500" r="2"/><circle cx="16.500" cy="16.500" r="2"/></svg><span>Conducir</span></button>
+    <button id="voice" type="button"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Voz</span></button>
+    <button id="chatb" type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span>Chat</span></button>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<section id="start" class="sheet open">
+  <h1>Real Live</h1>
+  <p>Tu avatar, en las calles de verdad.</p>
+  <input id="name" maxlength="16" autocomplete="off" placeholder="Nombre de tu avatar" aria-label="Nombre de tu avatar">
+  <span class="lab">Dónde empiezas</span>
+  <div id="spain"></div><p class="note" id="where"></p>
+  <button id="gps" type="button" class="line" hidden>Usar mi ubicación</button>
+  <label id="age"><input type="checkbox" id="adult"> Tengo 16 años o más</label>
+  <button id="play" type="button" class="main">Entrar a jugar</button>
+</section>
+
+<section id="missions" class="sheet"><header><h2>Misiones de hoy</h2><button class="x" type="button">Cerrar</button></header><div id="streak"></div><div id="mlist"></div><p class="note">Misiones de ejemplo: cambian cada día a medianoche.</p></section>
+
+<section id="shop" class="sheet"><header><h2>Tienda</h2><span class="purse"><i class="coin"></i><b id="coins2"></b></span><button class="x" type="button">Cerrar</button></header><nav id="stabs"></nav><div id="items"></div></section>
+
+<section id="chat" class="sheet"><header><h2 id="chatwho">Chat cercano</h2><button class="x" type="button">Cerrar</button></header><div id="log" aria-live="polite"></div>
+  <div id="emotes"><button type="button" data-e="wave">Saludar</button><button type="button" data-e="dance">Bailar</button><button type="button" data-e="jump">Saltar</button><button type="button" id="mute" hidden>Silenciar</button></div>
+  <form id="say"><input id="msg" maxlength="140" autocomplete="off" placeholder="Escribe a quien esté cerca" aria-label="Mensaje"><button class="main">Enviar</button></form></section>
+
+<section id="settings" class="sheet"><header><h2>Ajustes</h2><button class="x" type="button">Cerrar</button></header>
+  <label for="radius">Radio de juego: <b id="rtxt"></b></label>
+  <input type="range" id="radius" min="0.5" max="5" step="0.5">
+  <button type="button" class="line" id="change">Cambiar de lugar</button>
+  <p class="note" id="online"></p>
+</section>
+
+<div id="ovbar"><b>Tu zona de juego</b><button type="button" id="ovclose" class="main">Volver a la calle</button></div>
+<div id="attr">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://openmaptiles.org/">OpenMapTiles</a></div>
+<script src="lib/maplibre-gl.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

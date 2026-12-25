@@ -1,0 +1,99 @@
+// Personajes, vehículos y objetos 3D. Unidades en metros; eje Y hacia arriba.
+import * as T from './lib/three.module.min.js';
+
+export const SKIN = ['#ffd9b8', '#eab38a', '#c68658', '#8d5534', '#57321f'];
+export const HAIR = ['#2b1a17', '#6b3a1e', '#c8762c', '#f0cf6b', '#b8b4c4', '#d23c77'];
+const mat = (c, o) => new T.MeshStandardMaterial({ color: c, roughness: .8, ...o });
+const geo = {};
+const g = (k, f) => geo[k] ||= f();
+const cap = (r, h) => g(`c${r}_${h}`, () => new T.CapsuleGeometry(r, h, 5, 14));
+const sph = r => g(`s${r}`, () => new T.SphereGeometry(r, 22, 16));
+const cyl = (a, b, h, n = 22) => g(`y${a}_${b}_${h}_${n}`, () => new T.CylinderGeometry(a, b, h, n));
+const box = (x, y, z) => g(`b${x}_${y}_${z}`, () => {
+  const r = Math.min(x, y, z) * .28, s = new T.Shape(), w = x / 2 - r, h = y / 2 - r;
+  s.moveTo(-w, -h - r); s.lineTo(w, -h - r); s.quadraticCurveTo(w + r, -h - r, w + r, -h); s.lineTo(w + r, h);
+  s.quadraticCurveTo(w + r, h + r, w, h + r); s.lineTo(-w, h + r); s.quadraticCurveTo(-w - r, h + r, -w - r, h);
+  s.lineTo(-w - r, -h); s.quadraticCurveTo(-w - r, -h - r, -w, -h - r);
+  const e = new T.ExtrudeGeometry(s, { depth: z - r, bevelSize: r / 2, bevelThickness: r / 2, bevelSegments: 2, curveSegments: 5 });
+  e.translate(0, 0, -(z - r) / 2); return e;
+});
+const add = (p, ge, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(ge, m); o.castShadow = o.receiveShadow = true; o.position.set(x, y, z); p.add(o); return o; };
+
+export function shadow(r) {
+  const m = new T.Mesh(g('sh', () => new T.CircleGeometry(1, 28)), new T.MeshBasicMaterial({ color: '#3a1238', transparent: true, opacity: .28, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = .06; m.scale.setScalar(r); return m;
+}
+
+// look: {skin,hair,style,shirt,pants,hat,extra}
+export function person(look) {
+  const root = new T.Group(), rig = new T.Group(), body = new T.Group(); rig.scale.set(.86, 1.02, .9); rig.add(body); root.add(rig);
+  const skin = mat(SKIN[look.skin] || SKIN[1]), hair = mat(HAIR[look.hair] || HAIR[0]);
+  const suit = look.shirt === 'traje', shirt = mat(suit ? '#2a2348' : look.shirt === 'rayas' ? '#ffffff' : look.shirt || '#f2553d');
+  const pants = mat(suit ? '#2a2348' : look.pants || '#284b8f'), shoe = mat('#ffffff'), dark = mat('#2b1a17');
+  const limb = (x, y, len, r, m, end, em) => { const j = new T.Group(); j.position.set(x, y, 0); add(j, cap(r, len), m, 0, -len / 2 - r * .4, 0); add(j, end, em, 0, -len - r * 1.1, end === sph(.085) ? 0 : .05); body.add(j); return j; };
+  const lL = limb(-.12, .72, .46, .1, pants, box(.19, .13, .36), shoe), lR = limb(.12, .72, .46, .1, pants, box(.19, .13, .36), shoe);
+  const torso = add(body, g('torso', () => new T.LatheGeometry([[0, .62], [.2, .62], [.225, .68], [.215, .85], [.24, 1.05], [.275, 1.22], [.26, 1.33], [.17, 1.4], [.08, 1.43], [0, 1.43]].map(q => new T.Vector2(...q)), 28)), shirt); torso.scale.set(1.08, 1, .72);
+  const hip = add(body, sph(.23), pants, 0, .68, 0); hip.scale.set(1.04, .62, .74); add(body, cyl(.236, .236, .05), mat('#3b2a20'), 0, .7, 0).scale.z = .72;
+  if (look.shirt === 'rayas') for (const y of [.86, 1.02, 1.18]) { const s = add(body, cyl(.29, .28, .06), mat('#0f8fb3'), 0, y, 0); s.scale.set(y < 1 ? .88 : 1.03, 1, .72); }
+  if (suit) { add(body, box(.2, .34, .06), mat('#fff'), 0, 1.14, .21); add(body, box(.07, .3, .05), mat('#f2553d'), 0, 1.12, .25); }
+  const aL = limb(-.33, 1.3, .42, .075, shirt, sph(.085), skin), aR = limb(.33, 1.3, .42, .075, shirt, sph(.085), skin);
+  const head = new T.Group(); head.position.y = 1.47; head.scale.set(.52, .58, .55); body.add(head); add(body, cyl(.09, .1, .16), skin, 0, 1.47, 0);
+  add(head, sph(.36), skin, 0, .3, 0);
+  for (const x of [-.13, .13]) { const e = add(head, sph(.05), dark, x, .32, .325); e.scale.set(.85, 1.35, .5); }
+  const nose = add(head, sph(.05), skin, 0, .25, .36); nose.scale.setScalar(.8);
+  const top = add(head, g('hc', () => new T.SphereGeometry(.39, 24, 14, 0, 6.2832, 0, 1.45)), hair, 0, .32, -.025); top.rotation.x = -.28;
+  if (look.style === 1) { const l = add(head, sph(.36), hair, 0, .12, -.13); l.scale.set(1.02, 1.15, .72); }
+  if (look.style === 2) add(head, sph(.17), hair, 0, .72, -.1);
+  if (look.style === 3) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; add(head, sph(.15), hair, Math.cos(a) * .27, .52 + (i % 2) * .08, Math.sin(a) * .25 - .05); }
+  const hy = .5;
+  if (look.hat === 'gorra') { add(head, g('gc', () => new T.SphereGeometry(.41, 22, 12, 0, 6.283, 0, 1.4)), mat('#0f8fb3'), 0, .36, -.02); add(head, cyl(.24, .24, .04), mat('#0f8fb3'), 0, .45, .4); }
+  if (look.hat === 'cordobes') { add(head, cyl(.68, .68, .05, 32), dark, 0, hy, 0); add(head, cyl(.33, .37, .26), dark, 0, hy + .15, 0); add(head, cyl(.38, .38, .06), mat('#f2553d'), 0, hy + .06, 0); }
+  if (look.hat === 'corona') { const m = mat('#ffc21f', { emissive: '#7a4a00' }); add(head, cyl(.32, .29, .15), m, 0, hy + .13, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; add(head, cyl(.001, .08, .18, 8), m, Math.cos(a) * .27, hy + .28, Math.sin(a) * .27); } }
+  if (look.extra === 'gafas') { for (const x of [-.14, .14]) add(head, box(.21, .15, .05), dark, x, .32, .36); add(head, box(.12, .03, .04), dark, 0, .34, .37); }
+  if (look.extra === 'mochila') { add(body, box(.42, .5, .24), mat('#ffd23f'), 0, 1.06, -.32); add(body, box(.3, .2, .1), mat('#e29a00'), 0, .96, -.46); }
+  root.userData = { lL, lR, aL, aR, body, head, t: Math.random() * 9 };
+  return root;
+}
+
+export function animate(o, dt, speed, emote, seated) {
+  const u = o.userData; u.t += dt;
+  const k = Math.min(1, speed / 3), s = Math.sin(u.t * (7 + Math.min(speed, 9) * .55)) * k;
+  u.lL.rotation.x = s * .95; u.lR.rotation.x = -s * .95; u.aL.rotation.set(-s * .8, 0, -.1); u.aR.rotation.set(s * .8, 0, .1);
+  u.body.position.y = Math.abs(s) * .07 + Math.sin(u.t * 2.2) * .012; u.body.rotation.set(k * .1, 0, 0); u.head.rotation.set(0, Math.sin(u.t * .7) * .16 * (1 - k), 0);
+  if (seated) { u.lL.rotation.x = u.lR.rotation.x = 0; u.aL.rotation.x = u.aR.rotation.x = -1.15; u.body.rotation.x = .06; }
+  if (emote === 'wave') { u.aR.rotation.set(0, 0, 2.6 + Math.sin(u.t * 11) * .35); }
+  if (emote === 'dance') { const q = u.t * 8; u.body.position.y = Math.abs(Math.sin(q)) * .12; u.body.rotation.set(0, Math.sin(q / 2) * .7, Math.sin(q) * .08); u.aL.rotation.set(0, 0, -1.7 - Math.sin(q) * .8); u.aR.rotation.set(0, 0, 1.7 - Math.sin(q) * .8); u.lL.rotation.x = Math.sin(q) * .4; u.lR.rotation.x = -Math.sin(q) * .4; }
+  if (emote === 'jump') { u.body.position.y = Math.abs(Math.sin(u.t * 6)) * .8; u.aL.rotation.z = -2.4; u.aR.rotation.z = 2.4; }
+}
+
+export function vehicle(id) {
+  const v = new T.Group(), wheels = [], tyre = mat('#2b1a17'), hub = mat('#e8e4ee'), glass = mat('#a9e3f2'), lamp = mat('#fff3b0', { emissive: '#8a6a10' }), red = mat('#ff3b30', { emissive: '#7a0a05' });
+  const wheel = (x, z, r, w = .24) => { const o = new T.Group(); o.position.set(x, r, z); const a = add(o, cyl(r, r, w), tyre); a.rotation.z = Math.PI / 2; const b = add(o, cyl(r * .55, r * .55, w + .03, 6), hub); b.rotation.z = Math.PI / 2; v.add(o); wheels.push(o); };
+  let seat = 0, open = false;
+  if (id === 'patinete') {
+    const m = mat('#0f8fb3'); add(v, box(.34, .1, 1.25), m, 0, .22, 0); const p = add(v, cyl(.04, .04, 1.1, 10), m, 0, .78, .6); p.rotation.x = -.12; add(v, box(.72, .07, .07), tyre, 0, 1.32, .54);
+    wheel(0, .62, .15, .1); wheel(0, -.62, .15, .1); seat = .27; open = true;
+  } else {
+    const c = { utilitario: ['#ffd23f', 1.7, 3.3, .62, 1.75, .34], suv: ['#2f8f63', 1.95, 4.2, .85, 2.5, .44], deportivo: ['#f2553d', 1.95, 4.4, .46, 1.7, .37] }[id];
+    if (!c) return null;
+    const [col, w, l, h, cab, r] = c, m = mat(col), sport = id === 'deportivo', y = r + h / 2;
+    add(v, box(w, h, l), m, 0, y, 0);
+    add(v, box(w * .84, sport ? .44 : .62, cab), glass, 0, y + h / 2 + (sport ? .18 : .27), sport ? -.35 : -.25);
+    add(v, box(w * .8, .1, cab * .82), m, 0, y + h / 2 + (sport ? .42 : .6), sport ? -.38 : -.28);
+    if (sport) { add(v, box(w * .95, .07, .35), tyre, 0, y + .55, -l / 2 + .25); add(v, box(.32, .03, l * .96), mat('#fff'), 0, y + h / 2 + .005, 0); }
+    if (id === 'suv') { add(v, box(1.3, .12, 1.7), tyre, 0, y + h / 2 + .74, -.3); const s = add(v, cyl(.36, .36, .2), tyre, 0, y + .15, -l / 2 - .12); s.rotation.x = Math.PI / 2; }
+    for (const x of [-1, 1]) { add(v, sph(.13), lamp, x * w * .34, y + .05, l / 2 + .02); add(v, box(.3, .12, .06), red, x * w * .34, y + .08, -l / 2 - .02); for (const z of [-1, 1]) wheel(x * (w / 2 - .06), z * l * .31, r); }
+  }
+  v.userData = { wheels, seat, open }; return v;
+}
+
+export function coinMesh(n) {
+  const ge = new T.CylinderGeometry(.34, .34, .07, 22); ge.rotateX(Math.PI / 2);
+  const i = new T.InstancedMesh(ge, mat('#ffcf33', { emissive: '#8a5200' }), n); i.frustumCulled = false; i.count = 0; return i;
+}
+export function beacon() {
+  const b = new T.Group(), m = new T.MeshBasicMaterial({ color: '#f2553d', transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false });
+  const ray = new T.Mesh(new T.CylinderGeometry(.8, .8, 90, 24, 1, true), m); ray.position.y = 45; b.add(ray);
+  const ring = new T.Mesh(new T.TorusGeometry(4, .18, 8, 40), new T.MeshBasicMaterial({ color: '#f2553d' })); ring.rotation.x = Math.PI / 2; ring.position.y = .5; b.add(ring); b.userData.ring = ring; return b;
+}
+export { T };
