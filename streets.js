@@ -16,7 +16,7 @@ export class Streets {
   async read(tx, ty, c, run) {
     const data = await this.load(tx, ty); if (run !== this.run || !data.byteLength) return;
     const n = 2 ** Z, ll = (a, b) => [a / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * b / n))) * 180 / Math.PI], [ox, oy] = this.toM(...ll(tx, ty)), k = (this.toM(...ll(tx + 1, ty))[0] - ox) / E, L = new VectorTile(new PbfReader(new Uint8Array(data))).layers, l = L.transportation;
-    const segs = [], grid = new Map(); let t0 = performance.now(); const pause = async () => { if (performance.now() - t0 > 6) { await new Promise(r => setTimeout(r)); t0 = performance.now(); } return run !== this.run; };   // por trozos, para no parar la imagen
+    const segs = [], lines = [], grid = new Map(); let t0 = performance.now(); const pause = async () => { if (performance.now() - t0 > 6) { await new Promise(r => setTimeout(r)); t0 = performance.now(); } return run !== this.run; };   // por trozos, para no parar la imagen
     for (let i = 0; i < (l?.length || 0); i++) {
       if (await pause()) return; const f = l.feature(i), cl = f.properties.class, w = ROADW[cl]; if (!w || f.type !== 2) continue; const air = !!f.properties.brunnel;
       for (const r of f.loadGeometry()) {
@@ -27,7 +27,7 @@ export class Streets {
           if (t1 - t0 < 1e-6) continue; const at = t => [(a.x + (b.x - a.x) * t) * k, -(a.y + (b.y - a.y) * t) * k], A = at(t0), B = at(t1), s = { A, B, air, w, cut: [0, 1], len: Math.hypot(B[0] - A[0], B[1] - A[1]) }; if (s.len < .01) continue;
           segs.push(s); cells(A[0], A[1], B[0], B[1], q => { let e = grid.get(q); if (!e) grid.set(q, e = []); e.push(s); });
         }
-        if (f.properties.brunnel !== 'tunnel') c.lines.push({ p, len, w, cl });
+        if (f.properties.brunnel !== 'tunnel') lines.push({ p, len, w, cl });
       }
     }
     for (const name of ['building', 'water']) for (let i = 0; i < (L[name]?.length || 0); i++) {   // lo que no se puede atravesar
@@ -52,7 +52,7 @@ export class Streets {
     const link = (a, b, w) => { const e = { a, b, w, len: Math.hypot(a.x - b.x, a.y - b.y) }; a.to.push({ n: b, len: e.len, e }); b.to.push({ n: a, len: e.len, e }); cells(a.x, a.y, b.x, b.y, q => { let z = this.cells.get(q); if (!z) this.cells.set(q, z = []); z.push(e); }); };
     for (const s of segs) { if (await pause()) return; s.cut.sort((a, b) => a - b); let p = null; for (const t of s.cut) { const x = s.A[0] + (s.B[0] - s.A[0]) * t, y = s.A[1] + (s.B[1] - s.A[1]) * t, m = node(x, y); if (p && p !== m) link(p, m, s.w); p = m;
       const side = x < .3 ? 'v' + tx + '/' + ty : x > S - .3 ? 'v' + (tx + 1) + '/' + ty : y > -.3 ? 'h' + tx + '/' + ty : y < -S + .3 ? 'h' + tx + '/' + (ty + 1) : ''; if (side) { let z = this.border.get(side); if (!z) this.border.set(side, z = new Set()); for (const o of z) if (o !== m && Math.hypot(o.x - m.x, o.y - m.y) < 2 && !m.to.some(q => q.n === o)) link(m, o, s.w); z.add(m); } } }
-    this.changed = true; this.stop();
+    c.lines = lines; this.changed = true; this.stop();
   }
   get lines() { const o = []; for (const c of this.tiles.values()) o.push(...c.lines); return o; }
   big(n) { const s = new Set([n]), q = [n]; while (q.length && s.size < 250) for (const t of q.pop().to) if (!s.has(t.n)) { s.add(t.n); q.push(t.n); } return s.size >= 250; }
