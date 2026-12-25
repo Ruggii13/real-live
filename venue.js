@@ -1,5 +1,5 @@
 // Interiores de bares, discotecas y restaurantes. Cada local tiene siempre el mismo aspecto, sacado de su nombre y su sitio.
-import { T, person, animate, mat, cyl, box, sph, add } from './avatars.js?v=6';
+import { T, person, animate, mat, cyl, box, sph, add } from './avatars.js?v=7';
 
 export const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'disco', restaurant: 'resto', food_court: 'resto' };
 // Carta: [nombre, precio en monedas, forma, color, color 2]
@@ -136,9 +136,9 @@ export class Venue {
   // ---------- Cámara ----------
   resize() { const a = innerWidth, b = innerHeight; if (this.sz === a + 'x' + b) return; this.sz = a + 'x' + b; this.gl.setPixelRatio(Math.min(devicePixelRatio, 1.75)); this.gl.setSize(a, b, false); this.cam.aspect = a / b; }
   view() {
-    this.resize(); const me = this.guests.get('me'), k = 1 - Math.pow(.02, 1 / 60), f = this.focus ||= [0, 0], asp = this.cam.aspect, w = Math.min(1, Math.max(0, asp < 1 ? .85 : .25, (this.zoom - 1) * 1.2)), want = me ? [me.x * w, me.z * w] : [0, .1]; f[0] += (want[0] - f[0]) * k; f[1] += (want[1] - f[1]) * k; const d = (asp < 1 ? 7.6 / Math.max(asp, .46) : 11) / this.zoom + 1.2;
+    this.resize(); const me = this.guests.get('me'), k = 1 - Math.pow(.02, 1 / 60), f = this.focus ||= [0, 0], asp = this.cam.aspect, w = Math.min(1, Math.max(0, asp < 1 ? .85 : .25, (this.zoom - 1) * 1.2)), want = me ? [me.x * w, me.z * w] : [0, .1]; f[0] += (want[0] - f[0]) * k; f[1] += (want[1] - f[1]) * k; const d = (asp < 1 ? 7.6 / Math.max(asp, .46) : 12.5) / this.zoom + 1.2;
     const [back, left] = this.walls, c = Math.cos(this.az) > -.05, l = Math.sin(this.az) > -.45; for (const o of back) o.visible = c; for (const o of left) o.visible = l && (c || o.position.z > -D + .2);
-    this.cam.position.set(f[0] + Math.sin(this.az) * Math.cos(this.el) * d, .8 + Math.sin(this.el) * d, f[1] + Math.cos(this.az) * Math.cos(this.el) * d); this.cam.lookAt(f[0], asp < 1 ? .3 : .55, f[1]); const H = innerHeight; this.cam.setViewOffset(innerWidth, H, 0, this.pad * .36, innerWidth, H); this.gl.render(this.sc, this.cam);
+    this.cam.position.set(f[0] + Math.sin(this.az) * Math.cos(this.el) * d, .8 + Math.sin(this.el) * d, f[1] + Math.cos(this.az) * Math.cos(this.el) * d); this.cam.lookAt(f[0], asp < 1 ? .3 : .55, f[1]); const H = innerHeight; this.cam.setViewOffset(innerWidth, H, innerWidth < 900 ? 0 : -200, this.pad * .36, innerWidth, H); this.gl.render(this.sc, this.cam);
   }
   turn(dx, dy) { this.az -= dx * .006; this.el = Math.max(.12, Math.min(1.35, this.el + dy * .005)); }
   zoomBy(k) { this.zoom = Math.max(.7, Math.min(5, this.zoom * k)); }

@@ -1,7 +1,7 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=6';
-import { Streets, ROADW, nearestTown } from './streets.js?v=6';
-import { Net } from './net.js?v=6';
-import { Venue, itemOf } from './venue.js?v=6';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=7';
+import { Streets, ROADW, nearestTown } from './streets.js?v=7';
+import { Net } from './net.js?v=7';
+import { Venue, itemOf } from './venue.js?v=7';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -496,7 +496,7 @@ function syncRoom(now) { // los jugadores reales que están en el mismo local
   for (const id of v.guests.keys()) if (id !== 'me' && !id.startsWith('sim') && !peers.has(id)) v.leave(id);
 }
 function stepInside(dt, now) {
-  const { v } = inside; syncRoom(); if (inside.me.key !== JSON.stringify(S.look)) v.redress(inside.me, S.look); v.pad = open ? (innerWidth < 900 ? $(open)?.offsetHeight || 0 : 0) : $('vpanel').offsetHeight; v.tick(dt);
+  const { v } = inside; syncRoom(); if (inside.me.key !== JSON.stringify(S.look)) v.redress(inside.me, S.look); v.pad = open ? (innerWidth < 900 ? $(open)?.offsetHeight || 0 : 0) : innerWidth < 900 ? $('vpanel').offsetHeight : 0; v.tick(dt);
   for (const a of [me, ...peers.values()]) { const g = v.guests.get(a === me ? 'me' : a.id), q = g && v.screen(g); a.tag.hidden = !q; if (q) { a.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; a.tag.style.zIndex = 500; } }
   if (net) netTick(now); $('enter').hidden = $('near').hidden = $('recam').hidden = true;
 }

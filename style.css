@@ -115,4 +115,4 @@ input[type=range]{padding:0;border:0;accent-color:var(--coral)}
 #vpanel header{display:flex;gap:12px;align-items:center}#vpanel header div{flex:1}#vname{display:block;font-size:20px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vsub{font-size:13px;color:#9fc0dc}
 #vout{background:var(--soft);border-radius:14px;padding:0 18px;font-weight:800}#vdance{background:var(--coral);color:var(--deep);border-radius:14px;font-weight:800}
 #vmenu{display:flex;gap:8px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;margin:0 -16px;padding:0 16px}#vmenu button{flex:none;background:var(--soft);border-radius:14px;padding:8px 14px;text-align:left;font-size:15px;line-height:1.25}#vmenu b{display:block}#vmenu span{display:flex;gap:5px;align-items:center;font-size:14px}#vmenu .coin{width:15px;height:15px;border-width:2px}
-@media(min-width:900px){#vpanel{bottom:24px;border-radius:26px}#vmenu{flex-wrap:wrap}}
+@media(min-width:900px){#vpanel{left:24px;right:auto;width:430px;margin:0;bottom:24px;border-radius:26px}#vmenu{flex-wrap:wrap}}
