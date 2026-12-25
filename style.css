@@ -95,5 +95,13 @@ input{width:100%;height:48px;border:2px solid var(--edge);border-radius:14px;pad
 #spain button{position:absolute;transform:translate(-50%,-50%);min-width:44px;padding:0;font-size:14px;font-weight:800;line-height:1;display:grid;place-items:center;align-content:center;gap:3px}
 #spain button::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--coral);border:3px solid var(--deep);box-shadow:0 0 0 2px var(--coral)}
 #spain button.on::before{background:var(--ink);box-shadow:0 0 0 4px var(--ink)}#spain .pin{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--deep);box-shadow:0 0 0 2px var(--ink);pointer-events:none}
-#age{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}#age input{width:24px;height:24px;accent-color:var(--coral)}
+[hidden]{display:none!important}
+#age{display:flex;gap:18px}#age label{display:flex;align-items:center;gap:9px;min-height:44px;font-size:16px}#age input{width:24px;height:24px;accent-color:var(--coral)}
 input[type=range]{padding:0;border:0;accent-color:var(--coral)}
+
+#who{top:calc(70px + var(--t));left:12px;display:flex;align-items:center;gap:7px;height:44px;padding:0 13px;border-radius:15px;background:var(--paper);border:1px solid var(--edge);font-size:16px}#who svg{width:22px;height:22px}#who.some{background:var(--sea);color:var(--deep)}
+.busy #who{display:none}
+#ask{position:fixed;left:50%;top:calc(124px + var(--t));transform:translateX(-50%);width:min(92vw,400px);background:var(--paper);border:1px solid var(--edge);border-radius:20px;padding:14px 16px;z-index:8;box-shadow:0 6px 24px #0008}
+#ask div{display:flex;gap:8px;margin-top:10px}#ask button{flex:1;border-radius:13px;font-weight:800;min-height:46px;font-size:15px;padding:0 8px}#ask button:not(.main){background:var(--soft)}
+#plist{overflow-y:auto;touch-action:pan-y}.tag.peer>span{background:var(--ink);color:var(--deep)}
+#emotes #mute{margin-left:auto}

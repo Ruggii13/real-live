@@ -17,6 +17,7 @@
     <button id="wallet" type="button" aria-label="Monedas. Abrir tienda"><i class="coin"></i><b id="coins">0</b></button>
     <button id="quest" type="button"><span id="qarrow"><svg viewBox="0 0 24 24"><path d="M12 2l8 19-8-5-8 5z"/></svg></span><span><b id="qtitle">Misiones</b><small id="qsub"></small></span></button>
   </div>
+  <button id="who" type="button" hidden aria-label="Jugadores reales en tu zona"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6.500 6.500-6.500s6.500 2.500 6.500 6.500M16 5a3.500 3.500 0 010 6.500M18 14c2.300.8 3.500 3 3.500 6"/></svg><b id="whon">0</b></button>
   <div id="side">
     <button data-open="overview" type="button"><svg viewBox="0 0 24 24"><path d="M9 4L3 6.5v14L9 18l6 2.5 6-2.500v-14L15 6.500zM9 4v14M15 6.500v14"/></svg><span>Mapa</span></button>
     <button data-open="shop" type="button"><svg viewBox="0 0 24 24"><path d="M8 4l4 3 4-3 5 4-3 4-1-1v10H7V11l-1 1-3-4z"/></svg><span>Tienda</span></button>
@@ -32,6 +33,7 @@
   </div>
 </div>
 
+<div id="ask" hidden><b id="asktxt"></b><div><button type="button" id="askyes" class="main">Aceptar</button><button type="button" id="askno">Ahora no</button><button type="button" id="askblock">Bloquear</button></div></div>
 <div id="toast" role="status"></div>
 
 <section id="start" class="sheet open">
@@ -41,7 +43,8 @@
   <span class="lab">Dónde empiezas</span>
   <div id="spain"></div><p class="note" id="where"></p>
   <button id="gps" type="button" class="line" hidden>Usar mi ubicación</button>
-  <label id="age"><input type="checkbox" id="adult"> Tengo 16 años o más</label>
+  <div id="age" role="radiogroup" aria-label="Tu edad"><label><input type="radio" name="age" id="teen"> 16 o 17 años</label><label><input type="radio" name="age" id="adult"> 18 o más</label></div>
+  <p class="note">Solo coincides con jugadores de tu mismo grupo de edad. Los demás ven tu nombre y tu avatar, nunca tu ubicación real.</p>
   <button id="play" type="button" class="main">Entrar a jugar</button>
 </section>
 
@@ -50,14 +53,18 @@
 <section id="shop" class="sheet"><header><h2>Tienda</h2><span class="purse"><i class="coin"></i><b id="coins2"></b></span><button class="x" type="button">Cerrar</button></header><nav id="stabs"></nav><div id="items"></div></section>
 
 <section id="chat" class="sheet"><header><h2 id="chatwho">Chat cercano</h2><button class="x" type="button">Cerrar</button></header><div id="log" aria-live="polite"></div>
-  <div id="emotes"><button type="button" data-e="wave">Saludar</button><button type="button" data-e="dance">Bailar</button><button type="button" data-e="jump">Saltar</button><button type="button" id="mute" hidden>Silenciar</button></div>
+  <div id="emotes"><button type="button" data-e="wave">Saludar</button><button type="button" data-e="dance">Bailar</button><button type="button" data-e="jump">Saltar</button><button type="button" id="mute" hidden>Bloquear</button></div>
+  <button type="button" id="req" class="main" hidden></button>
   <form id="say"><input id="msg" maxlength="140" autocomplete="off" placeholder="Escribe a quien esté cerca" aria-label="Mensaje"><button class="main">Enviar</button></form></section>
+
+<section id="people" class="sheet"><header><h2>Jugadores en tu zona</h2><button class="x" type="button">Cerrar</button></header><div id="plist"></div><p class="note" id="pnone">Ahora mismo no hay nadie más. Para encontrarte con alguien, entrad los dos en la misma ciudad.</p></section>
 
 <section id="settings" class="sheet"><header><h2>Ajustes</h2><button class="x" type="button">Cerrar</button></header>
   <label for="radius">Radio de juego: <b id="rtxt"></b></label>
   <input type="range" id="radius" min="0.5" max="5" step="0.5">
   <button type="button" class="line" id="change">Cambiar de lugar</button>
   <p class="note" id="online"></p>
+  <button type="button" class="line" id="unblock" hidden></button>
 </section>
 
 <div id="ovbar"><b>Tu zona de juego</b><button type="button" id="ovclose" class="main">Volver a la calle</button></div>

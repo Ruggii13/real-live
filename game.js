@@ -1,5 +1,6 @@
 import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js';
 import { Streets, ROADW, nearestTown } from './streets.js';
+import { Net } from './net.js';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -21,8 +22,10 @@ const LOOK0 = { skin: 1, hair: 0, style: 0, shirt: '#f2553d', pants: '#284b8f', 
 
 // ---------- Partida guardada en este navegador ----------
 const KEY = 'real-live:v1';
-let S = { name: '', look: { ...LOOK0 }, owned: [], coins: 150, car: '', riding: false, streak: 0, last: '', day: null, home: null, city: 'madrid', pos: null, radius: 5, adult: false };
+let S = { name: '', look: { ...LOOK0 }, owned: [], coins: 150, car: '', riding: false, streak: 0, last: '', day: null, home: null, city: 'madrid', pos: null, radius: 5, age: '', blocked: [], off: null };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+if (S.home?.name === 'Tu ubicación') S.home = S.pos = null;   // versiones anteriores guardaban el punto exacto del GPS
+if (!Array.isArray(S.blocked)) S.blocked = [];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -207,33 +210,57 @@ function botAnswer(b, t) {
 }
 
 // ---------- Otros jugadores conectados ----------
-let room = null, net = null, peers = new Map(), netT = 0; const muted = new Set();
+let net = null, peers = new Map(), netT = 0, zoneT = 0; const friends = new Map();   // friends: id -> 'pedido', 'recibido' o 'si'
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = v => Number.isFinite(v) ? v : 0;
 const cleanLook = l => { l = l && typeof l === 'object' ? l : {}; const f = (v, set) => set.some(q => q[0] === v) ? v : set[0][0]; return { skin: num(l.skin) | 0, hair: num(l.hair) | 0, style: num(l.style) | 0, shirt: f(l.shirt, SHIRTS), pants: f(l.pants, PANTS), hat: f(l.hat, HATS), extra: f(l.extra, EXTRA) }; };
 const placeId = () => home.pack || home.cid || `z-${Math.round(home.lng * 10) + 2000}-${Math.round(home.lat * 10)}`;
-async function connect() {
-  room ||= await window.claude?.use?.('room').catch?.(() => null); if (!room) return netText();
-  await net?.leave().catch(() => {}); for (const a of peers.values()) a.remove(); peers.clear();
-  try { net = await room.join(placeId()); } catch { net = null; return netText(); }
-  const lost = () => { net = null; for (const a of peers.values()) a.remove(); peers.clear(); netText(); };
-  net.onPeers(({ peers: all, left }) => {
-    for (const q of left) { peers.get(q.peer)?.remove(); peers.delete(q.peer); }
-    for (const q of all) {
-      if (q.sameTab || q.kind !== 'viewer') continue; const d = q.presence; if (!Number.isFinite(d.lng) || !Number.isFinite(d.lat)) continue;
-      let a = peers.get(q.peer); const look = cleanLook(d.look), car = CARS.some(c => c[0] === d.car) ? d.car : '', [x, y] = toM(d.lng, d.lat);
-      if (!a) { a = new Actor('Jugador', look, 'peer'); a.id = q.peer; a.x = x; a.y = y; peers.set(q.peer, a); toast(`${str(d.n, 16) || 'Alguien'} está en tu zona`); }
-      a.tx = x; a.ty = y; a.th = num(d.h); a.v = clamp(num(d.v), 0, 70); a.name = str(d.n, 16) || 'Jugador'; a.label();
+function connect() {
+  const old = net; if (old && old.group === S.age) { for (const a of peers.values()) a.remove(); peers.clear(); friends.clear(); zoneT = 0; return netText(); }
+  old?.close(); for (const a of peers.values()) a.remove(); peers.clear(); friends.clear(); zoneT = 0;
+  const known = id => peers.get(id), slow = (a, k, ms) => { const t = performance.now(); if (t - (a[k] || -1e9) < ms) return true; a[k] = t; };   // freno contra abusos
+  net = new Net(S.age, {
+    state(id, d) {
+      if (!Number.isFinite(d.lng) || !Number.isFinite(d.lat) || Math.abs(d.lat) > 85) return;
+      let a = known(id); if (!a && peers.size >= 60) return; const look = cleanLook(d.look), car = CARS.some(c => c[0] === d.car) ? d.car : '', [x, y] = toM(d.lng, d.lat);
+      if (!a) { a = new Actor('Jugador', look, 'peer'); a.id = id; a.x = x; a.y = y; peers.set(id, a); toast(`${str(d.n, 16) || 'Alguien'} está en tu zona`); netText(); }
+      a.seen = performance.now(); a.tx = x; a.ty = y; a.th = num(d.h); a.v = clamp(num(d.v), 0, 70); const n = str(d.n, 16) || 'Jugador'; if (n !== a.name) { a.name = n; a.label(); }
       if (d.e && d.et !== a.et) { a.et = d.et; a.emote = ['wave', 'dance', 'jump'].includes(d.e) ? d.e : ''; a.until = performance.now() + 4000; }
       if (a.key !== JSON.stringify(look) + car) a.dress(look, car);
-    } netText();
-  }, lost);
-  net.on('chat', m => { const a = peers.get(m.peer); if (!a || m.sameTab || muted.has(a.id) || dist(a) > CFG.hear) return; const t = str(m.data?.t, 140); if (!t) return; a.say(t); logMsg(a.name, t); if (open !== 'chat') toast(`${a.name}: ${t}`); });
-  net.on('voz', m => { const a = peers.get(m.peer); if (a && !m.sameTab && !muted.has(a.id)) hear(a, str(m.data?.a, 4000)); });
-  netText();
+    },
+    gone(id) { const a = known(id); if (!a) return; a.remove(); peers.delete(id); if (friends.get(id) !== 'si') friends.delete(id); if (talk === a) { logMsg('', `${a.name} se ha ido.`, 'sys'); talk = null; chatUi(); } askUi(); netText(); },
+    talk(id, d) { // pedir y aceptar conversación: sin aceptación de los dos no pasan ni mensajes ni voz
+      const a = known(id), f = friends.get(id); if (!a) return;
+      if (d.k === 'ask') { if (f === 'si' || f === 'pedido') { friends.set(id, 'si'); net.to(id, 'h', { k: 'yes' }); if (f !== 'si') agreed(a); } else if (f !== 'recibido' && !slow(a, 'askT', 15000)) { friends.set(id, 'recibido'); askUi(); } }
+      if (d.k === 'yes' && f === 'pedido') { friends.set(id, 'si'); agreed(a); }
+      if (d.k === 'no' && f) { friends.delete(id); if (f === 'pedido') toast(`${a.name} ahora no puede hablar`); else if (f === 'si') toast(`La conversación con ${a.name} ha terminado`); askUi(); chatUi(); }
+    },
+    chat(id, d) { const a = known(id); if (!a || slow(a, 'chatT', 250)) return; if (friends.get(id) !== 'si') return net.to(id, 'h', { k: 'no' }); const t = str(d.t, 140); if (!t || dist(a) > CFG.hear) return; a.say(t); logMsg(a.name, t); if (open !== 'chat') toast(`${a.name}: ${t}`); },
+    voice(id, d) { const a = known(id); if (a && friends.get(id) === 'si') hear(a, str(d.a, 4000)); },
+    status: () => netText()
+  });
+  net.blocked = new Set(S.blocked); netText();
 }
+function agreed(a) { toast(`Ya puedes hablar con ${a.name}`); logMsg('', `${a.name} y tú ya podéis hablar.`, 'sys'); progress('greet', 1, a.id); askUi(); chatUi(); }
+function ask(a) { const f = friends.get(a.id); if (f === 'recibido') { friends.set(a.id, 'si'); net?.to(a.id, 'h', { k: 'yes' }); return agreed(a); } if (f === 'si') return; friends.set(a.id, 'pedido'); net?.to(a.id, 'h', { k: 'ask' }); chatUi(); }
+function refuse(a) { friends.delete(a.id); net?.to(a.id, 'h', { k: 'no' }); askUi(); chatUi(); }
+function block(a) { refuse(a); S.blocked = [...new Set([...S.blocked, a.id])].slice(-500); save(); net?.blocked.add(a.id); a.remove(); peers.delete(a.id); if (talk === a) { talk = null; show(''); } askUi(); netText(); toast(`Has bloqueado a ${a.name}. Ya no os veis ni podéis hablar.`); }
+function askUi() { const a = [...peers.values()].find(q => friends.get(q.id) === 'recibido'); $('ask').hidden = !a; if (!a) return; $('asktxt').textContent = `${a.name} quiere hablar contigo`; $('askyes').onclick = () => { ask(a); if (open !== 'chat') chat(a); }; $('askno').onclick = () => refuse(a); $('askblock').onclick = () => block(a); }
+const mates = () => [...peers.values()].filter(a => friends.get(a.id) === 'si' && dist(a) < CFG.hear);
 const dist = a => Math.hypot(a.x - P.x, a.y - P.y);
-const netText = () => $('online').textContent = net ? `Conectado. Jugadores reales en ${home.name}: ${peers.size}. También hay ${BOTS.length} vecinos simulados.` : 'Sin conexión con otros jugadores ahora mismo. Los vecinos que ves son simulados.';
-function sendState() { if (!net) return; const q = toLL(P.x, P.y); net.presence({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0 }).catch(() => {}); }
+function netText() {
+  const n = peers.size; $('who').hidden = !net; $('whon').textContent = n; $('who').title = n === 1 ? '1 jugador real en tu zona' : `${n} jugadores reales en tu zona`; $('who').classList.toggle('some', n > 0);
+  $('online').textContent = !net ? 'Sin conexión con otros jugadores ahora mismo.' : net.down && !n ? 'No se llega a la red de jugadores. Comprueba tu conexión a internet.' : n ? (n === 1 ? 'Hay 1 jugador real en tu zona.' : `Hay ${n} jugadores reales en tu zona.`) : 'Ahora mismo no hay más jugadores reales en tu zona. En cuanto entre alguien, aparecerá solo.';
+  $('unblock').hidden = !S.blocked.length; $('unblock').textContent = `Desbloquear a todos (${S.blocked.length})`; if (open === 'people') drawPeople();
+}
+function drawPeople() {
+  $('plist').replaceChildren(...[...peers.values()].sort((a, b) => dist(a) - dist(b)).map(a => { const d = el('div', 'mis'), l = el('div'), b = el('button', '', friends.get(a.id) === 'si' ? 'Abrir chat' : 'Hablar'); l.append(el('b', '', a.name), document.createElement('br'), el('small', '', 'A ' + metres(dist(a)))); b.type = 'button'; b.onclick = () => chat(a); d.append(l, b); return d; }));
+}
+function netTick(now) {
+  if (now - zoneT > 3000) { zoneT = now; const q = toLL(P.x, P.y); net.move(q.lng, q.lat); if (open === 'people') drawPeople(); }
+  for (const a of [...peers.values()]) if (now - a.seen > 9000) { a.remove(); peers.delete(a.id); if (talk === a) { talk = null; chatUi(); } askUi(); netText(); }   // pestaña en segundo plano o sin cobertura
+  const close = [...peers.values()].some(a => dist(a) < 1200); if (now - netT > (close && (P.v > .3 || P.emote) ? 110 : 1000)) { netT = now; sendState(); }
+}
+function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0 }); }
 
 // ---------- Voz de proximidad: pulsar y mantener ----------
 let ac, mic, talking = false, out = [];
@@ -245,9 +272,9 @@ async function voiceOn() {
   catch { return toast('No hay permiso para el micrófono. Puedes seguir por chat.'); }
   ac = new (window.AudioContext || window.webkitAudioContext)(); const src = ac.createMediaStreamSource(mic), n = ac.createScriptProcessor(2048, 1, 1), step = ac.sampleRate / 8000; let ph = 0, acc = 0, k = 0;
   n.onaudioprocess = e => { if (!talking) return; for (const v of e.inputBuffer.getChannelData(0)) { acc += v; k++; if (++ph >= step) { ph -= step; out.push(mu(acc / k)); acc = k = 0; } } while (out.length >= 2400) sendVoice(out.splice(0, 2400)); };
-  src.connect(n); n.connect(ac.destination); $('voice').classList.add('on'); $('voice').lastElementChild.textContent = 'Hablar'; toast('Voz activada. Mantén pulsado para hablar con quien esté cerca.');
+  src.connect(n); n.connect(ac.destination); $('voice').classList.add('on'); $('voice').lastElementChild.textContent = 'Hablar'; toast('Voz activada. Mantén pulsado para hablar con quien te haya aceptado.');
 }
-const sendVoice = a => net?.emit('voz', { a: btoa(String.fromCharCode(...a)) }).catch(() => {});
+const sendVoice = a => { const s = btoa(String.fromCharCode(...a)); for (const m of mates()) net?.to(m.id, 'v', { a: s }); };
 function talkOff() { if (!talking) return; talking = false; $('voice').classList.remove('live'); if (out.length) sendVoice(out.splice(0)); }
 function hear(a, s) {
   const d = dist(a); if (!ac || d > CFG.hear) return; let raw; try { raw = atob(s); } catch { return; } if (!raw.length) return;
@@ -255,7 +282,7 @@ function hear(a, s) {
   const n = ac.createBufferSource(), g = ac.createGain(); g.gain.value = clamp(1.15 - d / CFG.hear, .08, 1); n.buffer = b; n.connect(g).connect(ac.destination);
   a.play = Math.max(ac.currentTime + .12, a.play || 0); n.start(a.play); a.play += b.duration; a.lab.textContent = a.name + ' · hablando'; clearTimeout(a.vt); a.vt = setTimeout(() => a.label(), 900);
 }
-$('voice').onpointerdown = e => { if (!mic) return; e.preventDefault(); if (![...peers.values()].some(a => dist(a) < CFG.hear)) return toast('No hay jugadores reales a menos de 300 m para oírte.'); talking = true; $('voice').classList.add('live'); };
+$('voice').onpointerdown = e => { if (!mic) return; e.preventDefault(); if (!mates().length) return toast('No tienes a nadie con quien hablar a menos de 300 m. Acércate a un jugador y pídele hablar.'); talking = true; $('voice').classList.add('live'); };
 $('voice').onclick = () => { if (!mic) voiceOn(); }; addEventListener('pointerup', talkOff); addEventListener('pointercancel', talkOff);
 
 // ---------- Misiones diarias ----------
@@ -311,7 +338,7 @@ $('ride').onclick = () => { S.riding = !S.riding; me.dress({ ...S.look }, S.ridi
 // ---------- Paneles ----------
 let open = '', mode = 'start', talk = null, tt;
 const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 3200); };
-function show(id) { open = id; $$('.sheet').forEach(s => s.classList.toggle('open', s.id === id)); document.body.classList.toggle('busy', !!id && id !== 'start'); document.body.classList.toggle('intro', id === 'start'); if (id === 'missions') drawMissions(); if (id === 'shop') drawShop(); if (id === 'settings') drawSettings(); if (!id) talk = null; }
+function show(id) { open = id; $$('.sheet').forEach(s => s.classList.toggle('open', s.id === id)); document.body.classList.toggle('busy', !!id && id !== 'start'); document.body.classList.toggle('intro', id === 'start'); if (id === 'missions') drawMissions(); if (id === 'shop') drawShop(); if (id === 'settings') drawSettings(); if (id === 'people') { drawPeople(); $('pnone').hidden = peers.size > 0; } if (!id) talk = null; }
 $$('.x').forEach(b => b.onclick = () => show(''));
 $$('[data-open]').forEach(b => b.onclick = () => b.dataset.open === 'overview' ? overview(true) : show(b.dataset.open));
 $('wallet').onclick = () => show('shop'); $('quest').onclick = () => show('missions');
@@ -324,13 +351,18 @@ $('change').onclick = () => { mode = 'start'; show('start'); };
 function emote(e) { P.emote = me.emote = e; P.until = me.until = performance.now() + 4000; const n = [...bots, ...peers.values()].filter(a => dist(a) < CFG.near * 1.6); if (e === 'dance' && n.length) progress('dance', 1); if (e !== 'jump') for (const b of n) if (b.kind === 'bot') setTimeout(() => { b.emote = e; b.until = performance.now() + 3200; }, 500); }
 $$('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
 const logMsg = (who, t, c = '') => { const d = el('div', c); if (who) d.append(el('b', '', who)); d.append(t); $('log').append(d); while ($('log').children.length > 80) $('log').firstChild.remove(); $('log').scrollTop = 1e6; };
-function chat(a) { talk = a || null; show('chat'); $('chatwho').textContent = a ? a.name : 'Chat cercano'; $('mute').hidden = a?.kind !== 'peer'; if (a) $('mute').textContent = muted.has(a.id) ? 'Quitar silencio' : 'Silenciar'; if (!$('log').children.length) logMsg('', 'Te leen los avatares que estén a menos de 300 m.', 'sys'); }
-$('mute').onclick = () => { if (!talk) return; muted.has(talk.id) ? muted.delete(talk.id) : muted.add(talk.id); chat(talk); };
+function chat(a) { talk = a || null; show('chat'); chatUi(); if (!$('log').children.length) logMsg('', 'Aquí hablas con quien te haya aceptado y esté a menos de 300 m.', 'sys'); }
+function chatUi() { // con un jugador real hay que pedir permiso antes de escribir
+  const a = talk, real = a?.kind === 'peer', f = real && friends.get(a.id), shut = real && f !== 'si'; $('chatwho').textContent = a ? a.name : 'Chat cercano'; $('mute').hidden = !real; $('say').hidden = shut; $('req').hidden = !shut;
+  if (shut) { $('req').disabled = f === 'pedido'; $('req').textContent = f === 'pedido' ? `Esperando a que ${a.name} acepte…` : f === 'recibido' ? `Aceptar y hablar con ${a.name}` : `Pedir hablar con ${a.name}`; }
+}
+$('mute').onclick = () => talk && block(talk); $('req').onclick = () => talk && ask(talk); $('who').onclick = () => show('people'); $('unblock').onclick = () => { S.blocked = []; net?.blocked.clear(); save(); netText(); };
 const nearest = () => { let b = null, d = CFG.near; for (const a of [...peers.values(), ...bots]) { const e = dist(a); if (e < d) { d = e; b = a; } } return b; };
 $('chatb').onclick = () => chat(nearest()); $('near').onclick = () => chat(nearest());
 $('say').onsubmit = e => {
-  e.preventDefault(); const t = $('msg').value.trim(); if (!t) return; $('msg').value = ''; me.say(t); logMsg('Tú', t, 'mine'); net?.emit('chat', { t }).catch(() => logMsg('', 'El mensaje no ha llegado a los demás jugadores.', 'sys'));
-  const b = talk || nearest(); if (b) progress('greet', 1, b.id); if (b?.kind === 'bot') setTimeout(() => { const r = botAnswer(b, t); b.say(r); logMsg(b.name + ' · simulado', r); }, 900); else if (!b && !peers.size) logMsg('', 'No hay nadie cerca. Acércate a un vecino.', 'sys');
+  e.preventDefault(); const t = $('msg').value.trim(); if (!t) return; $('msg').value = ''; me.say(t); logMsg('Tú', t, 'mine'); const to = talk?.kind === 'peer' ? [talk] : talk ? [] : mates(); for (const m of to) net?.to(m.id, 'c', { t });
+  if (talk?.kind === 'peer') { if (dist(talk) > CFG.hear) logMsg('', `${talk.name} está demasiado lejos para leerte. Acércate a menos de 300 m.`, 'sys'); return; } if (to.length) return;
+  const b = talk || nearest(); if (b?.kind === 'peer') return chat(b); if (b) progress('greet', 1, b.id); if (b?.kind === 'bot') setTimeout(() => { const r = botAnswer(b, t); b.say(r); logMsg(b.name + ' · simulado', r); }, 900); else logMsg('', 'No hay nadie cerca. Acércate a un vecino o a otro jugador.', 'sys');
 };
 
 // ---------- Movimiento: joystick o teclado ----------
@@ -398,7 +430,7 @@ function step(dt, now) {
   if (view.z < 14.5) n = 0; coinI.count = n; coinI.instanceMatrix.needsUpdate = true;
   const g = play && target(); beam.visible = !!g && view.z >= 14.5;
   if (g) { const [x, y] = toM(...g.at), dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy); beam.position.set(dx, 0, -dy); beam.scale.setScalar(SCALE * .6); beam.userData.ring.rotation.z = now / 900; if (!$('quest').dataset.free) { $('qsub').textContent = 'A ' + metres(d); $('qarrow').style.transform = `rotate(${Math.atan2(dx, dy) * 57.2958 - view.b}deg)`; } if (d < CFG.visitReach) progress('visit', 1, g); goalT.textContent = g.t.replace(/^(Visita|Llega hasta) /, ''); const q = d < 900 && view.z > 13 && proj(dx, dy, SCALE * 2); goal.hidden = !q || !!open; if (q) goal.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; } else if (mode !== 'over') { goal.hidden = true; $('qarrow').style.transform = ''; }
-  if (mode === 'over') { const pin = (e, x, y) => { const q = map.project(toLL(x, y)); e.hidden = false; e.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`; }; pin(me.tag, P.x, P.y); const t = target(); goal.hidden = !t; if (t) pin(goal, ...toM(...t.at)); for (const a of [...bots, ...peers.values()]) a.tag.hidden = true; }
+  if (mode === 'over') { const pin = (e, x, y) => { const q = map.project(toLL(x, y)); e.hidden = false; e.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`; }; pin(me.tag, P.x, P.y); const t = target(); goal.hidden = !t; if (t) pin(goal, ...toM(...t.at)); for (const a of bots) a.tag.hidden = true; for (const a of peers.values()) pin(a.tag, a.x, a.y); }
   else {
     const h = innerHeight, wideS = innerWidth >= 900, sheet = open && !wideS ? $(open)?.offsetHeight || 0 : 0, close = open === 'shop' || mode === 'start';
     pad.t += ((sheet ? (h - sheet) * .72 : h * .1) - pad.t) * .16; pad.b += (sheet - pad.b) * .16;
@@ -410,7 +442,7 @@ function step(dt, now) {
     $('recam').hidden = !play || !!open || Math.abs(view.dz) < .4 && Math.abs(view.p - CFG.tilt) < 8 && Math.abs(turn(view.b, P.h)) < 100;
     const b = play && !open && nearest(); $('near').hidden = !b; if (b) $('near').textContent = 'Hablar con ' + b.name;
   }
-  if (play && now - netT > 120) { netT = now; sendState(); }
+  if (play && net) netTick(now);
   if (play && now - saveT > 3000) { saveT = now; const q = toLL(P.x, P.y); S.pos = [q.lng, q.lat]; save(); if (S.day && !S.day.id.startsWith(today())) newDay(); }
 }
 
@@ -439,21 +471,24 @@ async function go(c) {
   streets.reset(); pois = []; map.jumpTo({ center: [c.lng, c.lat] }); map.setStyle(style(), { diff: false });
 }
 function choose(c) { picking++; $('play').disabled = false; choice = c; drawSpain(); go(c); }
-$('gps').onclick = async () => { $('gps').disabled = true; try { const c = await locate(); await liveReady; if (!inSpain(c.longitude, c.latitude)) toast('Por ahora el juego solo funciona en España'); else if (!live) toast('No llega el mapa de tu zona. Elige una de las cinco ciudades.'); else choose({ name: 'Tu ubicación', lng: c.longitude, lat: c.latitude }); } catch { toast('Aquí no se puede leer el GPS. Elige una de las ciudades del mapa.'); } $('gps').disabled = false; };
+$('gps').onclick = async () => { $('gps').disabled = true; try { const c = await locate(); await liveReady; if (!inSpain(c.longitude, c.latitude)) toast('Por ahora el juego solo funciona en España'); else if (!live) toast('No llega el mapa de tu zona. Elige una de las cinco ciudades.'); else { // nadie debe poder deducir dónde vives: se empieza a unos cientos de metros, siempre con el mismo desvío
+    if (!S.off) { const a = Math.random() * 6.28319, d = 300 + Math.random() * 400; S.off = [Math.cos(a) * d / 111320, Math.sin(a) * d / 111320]; save(); }
+    choose({ name: 'Cerca de ti', lng: c.longitude + S.off[0] / Math.cos(c.latitude / 57.2958), lat: c.latitude + S.off[1] }); toast('Empiezas a unos cientos de metros de donde estás. Nadie ve tu ubicación real.'); } } catch { toast('Aquí no se puede leer el GPS. Elige una de las ciudades del mapa.'); } $('gps').disabled = false; };
 async function livePois() { // en vivo, los lugares salen del propio mapa cargado
   await new Promise(r => { const t = setTimeout(r, 9000), f = () => map.isSourceLoaded('omt') ? (clearTimeout(t), r()) : setTimeout(f, 200); f(); });
   const K = { museum: 'museo', monument: 'monumento', attraction: 'lugar', castle: 'castillo', theatre: 'teatro', stadium: 'estadio', park: 'parque', garden: 'parque', place_of_worship: 'lugar', town_hall: 'lugar', library: 'lugar' };
   return map.querySourceFeatures('omt', { sourceLayer: 'poi' }).map(f => [f.properties['name:es'] || f.properties.name, K[f.properties.class] || K[f.properties.subclass], ...f.geometry.coordinates]).filter(p => p[0] && p[1]);
 }
-$('name').value = S.name; $('adult').checked = S.adult; $('name').oninput = e => { S.name = e.target.value.trim(); save(); };
+$('name').value = S.name; if (S.age) $(S.age === '18' ? 'adult' : 'teen').checked = true; $('name').oninput = e => { S.name = e.target.value.trim(); save(); };
 $('play').onclick = async () => {
   S.name = $('name').value.trim(); if (!S.name) { $('name').focus(); return toast('Ponle un nombre a tu avatar'); }
-  if (!$('adult').checked) { $('age').scrollIntoView(); return toast('El juego es para mayores de 16 años'); } S.adult = true;
+  if (!$('adult').checked && !$('teen').checked) { $('age').scrollIntoView(); return toast('Elige tu edad. El juego es a partir de 16 años'); } S.age = $('adult').checked ? '18' : '16';
   $('play').disabled = true; me.name = S.name; me.label(); const same = S.home && S.home.lng === choice.lng && S.home.lat === choice.lat; S.home = choice; if (choice.cid) S.city = choice.cid;
   if (same && S.pos) { const q = toM(...S.pos); if (Math.hypot(...q) <= S.radius * 1000) { [P.x, P.y] = q; N.x = P.x; N.y = P.y; streets.free = true; } }
+  else { const a = Math.random() * 6.28319, d = 10 + Math.random() * 35; P.x = N.x = Math.cos(a) * d; P.y = N.y = Math.sin(a) * d; }   // para no aparecer todos en el mismo punto
   try { pois = choice.cid ? await json(`tiles/${choice.cid}/pois.json`) : await livePois(); } catch { pois = []; }
   if (!bots.length) makeBots(); showPois(); await newDay(); gridAt = null; $('play').disabled = false; mode = 'play'; show(''); P.h = view.b; me.dress({ ...S.look }, S.riding ? S.car : ''); rideBtn(); me.emote = '';
   save(); connect();
 };
 liveReady.then(() => { $('gps').hidden = !live; if (live && choice.pack && mode === 'start') choose(cityOf(choice.cid)); else drawSpain(); }); drawSpain(); drawQuest(); show('start'); requestAnimationFrame(frame);
-window.RealLive = { streets, N, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, toM, target };
+window.RealLive = { streets, N, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, friends, get net() { return net; }, toM, target };
