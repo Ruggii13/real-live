@@ -70,13 +70,30 @@ const style = () => {
       L('rail', 'line', 'transportation', { 'line-color': '#818181', 'line-width': 1.6, 'line-dasharray': [5, 3] }, { filter: ['all', surf, cls('rail')] }),
       { id: 'mask', type: 'fill', source: 'zone', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#0a2540', 'fill-opacity': .72 } },
       { id: 'ring', type: 'line', source: 'zone', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#8fd3ff', 'line-width': 3 } },
-      { id: 'dots', type: 'circle', source: 'poi', minzoom: 14.5, paint: { 'circle-radius': 5, 'circle-color': '#9aa3ad', 'circle-stroke-color': '#0a2540', 'circle-stroke-width': 1.2, 'circle-pitch-alignment': 'viewport' } },
+      ...(home.pack ? [{ id: 'dots', type: 'circle', source: 'poi', minzoom: 14.5, paint: { 'circle-radius': 5, 'circle-color': '#9aa3ad', 'circle-stroke-color': '#0a2540', 'circle-stroke-width': 1.2, 'circle-pitch-alignment': 'viewport' } }] : []),
       L('names', 'symbol', 'transportation_name', txt('#d5d5d5'), { minzoom: 14.5, layout: { ...font, 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 11, 19, 15], 'text-pitch-alignment': 'map', 'symbol-spacing': 320 } }),
-      { id: 'pois', type: 'symbol', source: 'poi', minzoom: 16.5, layout: { ...font, 'text-field': ['get', 'n'], 'text-size': 12.5, 'text-anchor': 'top', 'text-offset': [0, .7], 'text-max-width': 9, 'text-optional': true }, paint: txt('#9fc0dc') },
+      ...(home.pack ? [{ id: 'pois', type: 'symbol', source: 'poi', minzoom: 16.5, layout: { ...font, 'text-field': ['get', 'n'], 'text-size': 12.5, 'text-anchor': 'top', 'text-offset': [0, .7], 'text-max-width': 9, 'text-optional': true }, paint: txt('#9fc0dc') }] : [venueLayer]),
       L('places', 'symbol', 'place', txt('#f3f7fb'), { maxzoom: 15.5, filter: cls('suburb', 'quarter', 'town', 'village', 'neighbourhood'), layout: { ...font, 'text-field': ['get', 'name'], 'text-size': 14, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] } })
     ]
   };
 };
+// ---------- Locales y comercios: un emoji por tipo ----------
+const NIGHT = '#ff5c8a', FOOD = '#ffb545', SHOPC = '#6fb7ff', CARE = '#5fd39a', FUN = '#c39bff';
+const VENUES = [   // [emoji, color, prioridad, tipos de OpenStreetMap]
+  ['🪩', NIGHT, 0, 'nightclub'], ['🍺', NIGHT, 1, 'pub biergarten'], ['🍸', NIGHT, 1, 'bar'], ['🍽️', FOOD, 1, 'restaurant food_court'], ['🍔', FOOD, 2, 'fast_food'], ['☕', FOOD, 2, 'cafe coffee'], ['🍦', FOOD, 2, 'ice_cream'], ['🥐', FOOD, 3, 'bakery confectionery pastry chocolate'],
+  ['🎬', FUN, 1, 'cinema'], ['🎭', FUN, 1, 'theatre'], ['🏛️', FUN, 1, 'museum monument'], ['🏰', FUN, 1, 'castle'], ['🎨', FUN, 3, 'gallery art arts_centre'], ['🏟️', FUN, 1, 'stadium'], ['📸', FUN, 2, 'attraction viewpoint'], ['🎡', FUN, 1, 'theme_park amusement_arcade'], ['🦁', FUN, 1, 'zoo aquarium'], ['🧩', FUN, 2, 'escape_game'], ['🏋️', FUN, 3, 'sports_centre fitness_centre'], ['🛝', FUN, 4, 'playground'],
+  ['🛒', SHOPC, 2, 'supermarket convenience grocery'], ['🏬', SHOPC, 1, 'mall department_store'], ['🧺', SHOPC, 2, 'marketplace'], ['🍎', SHOPC, 4, 'greengrocer deli'], ['🥩', SHOPC, 4, 'butcher'], ['🐟', SHOPC, 4, 'seafood'], ['🍷', SHOPC, 4, 'alcohol wine beverages'], ['👕', SHOPC, 3, 'clothes'], ['👟', SHOPC, 4, 'shoes'], ['👜', SHOPC, 4, 'bag accessories'], ['💍', SHOPC, 4, 'jewelry watches'], ['🎁', SHOPC, 5, 'gift'], ['📚', SHOPC, 4, 'books stationery library'], ['💐', SHOPC, 4, 'florist'], ['📱', SHOPC, 4, 'mobile_phone electronics computer'], ['🛋️', SHOPC, 5, 'furniture interior_decoration bed'], ['🔧', SHOPC, 5, 'hardware doityourself paint car_repair'], ['🧸', SHOPC, 5, 'toys'], ['⚽', SHOPC, 5, 'sports outdoor'], ['🚲', SHOPC, 5, 'bicycle'], ['📰', SHOPC, 5, 'kiosk newsagent tobacco'], ['🎸', SHOPC, 5, 'music musical_instrument'], ['🐾', SHOPC, 5, 'pet veterinary'],
+  ['💈', CARE, 4, 'hairdresser'], ['💅', CARE, 5, 'beauty cosmetics perfumery massage'], ['👓', CARE, 5, 'optician'], ['💊', CARE, 3, 'pharmacy'], ['🏥', CARE, 1, 'hospital clinic'], ['🦷', CARE, 5, 'dentist'], ['🏦', CARE, 4, 'bank'], ['🏨', CARE, 2, 'hotel hostel guest_house'], ['⛽', CARE, 3, 'fuel'], ['🚇', CARE, 1, 'subway'], ['🚓', CARE, 3, 'police'], ['📮', CARE, 4, 'post_office'], ['🏫', CARE, 5, 'school university college'], ['⛪', CARE, 3, 'christian'], ['🧼', CARE, 5, 'laundry dry_cleaning']
+].map(([e, c, k, t]) => [e, c, k, t.split(' ')]);
+const kindOf = ['coalesce', ['get', 'subclass'], ['get', 'class']], byKind = (f, other) => ['match', kindOf, ...VENUES.flatMap(v => [v[3], f(v)]), other];
+const venueLayer = { id: 'venues', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 15, filter: byKind(() => true, false), layout: {
+  'icon-image': byKind(v => 'venue:' + v[0], ''), 'icon-size': ['interpolate', ['linear'], ['zoom'], 15, .62, 17.4, .9, 20, 1.25], 'icon-padding': 1, 'symbol-sort-key': ['+', ['*', 1000, byKind(v => v[2], 9)], ['coalesce', ['get', 'rank'], 99]],
+  'text-font': ['Hanken Grotesk'], 'text-field': ['step', ['zoom'], '', 16.8, ['coalesce', ['get', 'name:es'], ['get', 'name'], '']], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 1.15], 'text-max-width': 9, 'text-optional': true }, paint: { 'text-color': byKind(v => v[1], '#fff'), 'text-halo-color': '#0d0f12', 'text-halo-width': 1.6 } };
+function venueIcon(id) { // chapa redonda con el emoji del propio dispositivo
+  const e = id.slice(6), v = VENUES.find(v => v[0] === e); if (!v || map.hasImage(id)) return; const c = document.createElement('canvas'); c.width = c.height = 68; const g = c.getContext('2d', { willReadFrequently: true });
+  g.beginPath(); g.arc(34, 34, 30, 0, 7); g.fillStyle = '#0c2a4a'; g.fill(); g.lineWidth = 4; g.strokeStyle = v[1]; g.stroke(); g.font = '34px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+  const m = g.measureText(e); g.fillText(e, 34 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, 34 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); map.addImage(id, g.getImageData(0, 0, 68, 68), { pixelRatio: 2 });
+}
 const showPois = () => map.getSource('poi')?.setData({ type: 'FeatureCollection', features: pois.filter(p => p[0].length < 40).map(p => ({ type: 'Feature', properties: { n: p[0] }, geometry: { type: 'Point', coordinates: [p[2], p[3]] } })) });
 
 let home = S.home || { ...CITIES[S.city], pack: S.city };
@@ -135,6 +152,7 @@ const layer3d = {
     gl3.resetState(); gl3.render(scene, cam);
   }
 };
+map.on('styleimagemissing', e => { if (e.id.startsWith('venue:')) venueIcon(e.id); });
 map.on('style.load', () => { if (!map.getLayer('actors')) map.addLayer(layer3d); zone(); showPois(); });
 function zone() {
   const c = [], R = S.radius * 1000; for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.28319, q = toLL(Math.cos(a) * R, Math.sin(a) * R); c.push([q.lng, q.lat]); }
@@ -146,7 +164,7 @@ function zone() {
 let lines = [], coins = [], gridAt = null, gridT = 0;
 function readStreets() {
   const all = streets.lines; if (!all.length) return; lines = []; const spots = new Map(), day = today();
-  if (!gridAt) { const q = streets.snap(P.x, P.y); if (q && (!streets.free || q.d < 60)) { P.x = N.x = q.x; P.y = N.y = q.y; streets.edge = q.e; streets.stop(); } }   // siempre se empieza en una calle
+  if (!gridAt) { const q = streets.snap(P.x, P.y); if (q && !streets.free) { P.x = N.x = q.x; P.y = N.y = q.y; streets.edge = q.e; streets.stop(); } }   // siempre se empieza en una calle
   for (const l of all) {
     const p = l.p; if (!/^(minor|tertiary|secondary|service|path)$/.test(l.cl) || !p.some(q => Math.hypot(q[0] - P.x, q[1] - P.y) < 750)) continue;
     let len = 0, next = 30; for (let i = 1; i < p.length; i++) {
@@ -190,7 +208,7 @@ function botAnswer(b, t) {
 let room = null, net = null, peers = new Map(), netT = 0; const muted = new Set();
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = v => Number.isFinite(v) ? v : 0;
 const cleanLook = l => { l = l && typeof l === 'object' ? l : {}; const f = (v, set) => set.some(q => q[0] === v) ? v : set[0][0]; return { skin: num(l.skin) | 0, hair: num(l.hair) | 0, style: num(l.style) | 0, shirt: f(l.shirt, SHIRTS), pants: f(l.pants, PANTS), hat: f(l.hat, HATS), extra: f(l.extra, EXTRA) }; };
-const placeId = () => home.pack || `z-${Math.round(home.lng * 10) + 2000}-${Math.round(home.lat * 10)}`;
+const placeId = () => home.pack || home.cid || `z-${Math.round(home.lng * 10) + 2000}-${Math.round(home.lat * 10)}`;
 async function connect() {
   room ||= await window.claude?.use?.('room').catch?.(() => null); if (!room) return netText();
   await net?.leave().catch(() => {}); for (const a of peers.values()) a.remove(); peers.clear();
@@ -336,7 +354,9 @@ function move(dt) {
   P.t = (P.t || 0) + (sp - (P.t || 0)) * (1 - Math.exp(-dt * 9)); if (P.t < .05) P.t = 0;   // arranca y frena sin tirones
   if (sp) { const a = Math.atan2(jx, jy) + view.b / 57.2958; P.dx = Math.sin(a); P.dy = Math.cos(a); P.emote = me.emote = ''; }
   if (P.t && P.dx != null) {
-    const q = streets.walk(N.x, N.y, P.dx, P.dy, P.t * dt), R = S.radius * 1000;
+    const wheels = S.riding && S.car !== 'patinete';   // los coches van por la calzada; a pie y en patinete se va por donde se quiera
+    if (wheels && !streets.edge) { const q = streets.snap(N.x, N.y); if (q && q.d < 60) { N.x = q.x; N.y = q.y; streets.edge = q.e; } else { S.riding = false; me.dress({ ...S.look }, ''); rideBtn(); toast('Acércate a una calle para conducir'); return; } }
+    const q = streets[wheels ? 'walk' : 'roam'](N.x, N.y, P.dx, P.dy, P.t * dt), R = S.radius * 1000;
     if (Math.hypot(q.x, q.y) <= R || Math.hypot(q.x, q.y) < Math.hypot(N.x, N.y)) { N.x = q.x; N.y = q.y; } else { P.t = 0; if (performance.now() - edgeT > 6000) { edgeT = performance.now(); toast(`Has llegado al límite de ${String(S.radius).replace('.', ',')} km`); } }
   }
   const k = 1 - Math.exp(-dt * (S.riding ? 11 : 9)), ox = P.x, oy = P.y; P.x += (N.x - P.x) * k; P.y += (N.y - P.y) * k;   // redondea las esquinas
@@ -382,16 +402,17 @@ function step(dt, now) {
 }
 
 // ---------- Inicio: mapa de España ----------
-let choice = S.home && !S.home.pack ? S.home : { ...CITIES[S.city], pack: S.city };
+const cityOf = id => { const c = CITIES[id]; return { name: c.name, lng: c.lng, lat: c.lat, spot: c.spot, cid: id, ...(live ? {} : { pack: id }) }; };   // con el mapa en vivo no hacen falta los mapas incluidos
+let choice = S.home && !S.home.pack && !S.home.cid ? S.home : cityOf(S.city);
 const PX = (lng, lat) => lat < 30 ? [(lng + 18.4) * .8 - .1, (30.2 - lat) * .95 + 6.4] : [(lng + 9.6) * .77, 43.95 - lat]; // Canarias en recuadro
 const UN = (x, y) => y > 6.45 && x < 4.3 ? [(x + .1) / .8 - 18.4, 30.2 - (y - 6.4) / .95] : [x / .77 - 9.6, 43.95 - y];
 const VB = [-.2, -.1, 11.4, 8.9];
 function drawSpain() {
   const s = `<svg viewBox="${VB.join(' ')}" role="img" aria-label="Mapa de España"><path d="${SPAIN.map(p => 'M' + p.map(c => PX(...c).map(v => v.toFixed(2)).join(' ')).join('L') + 'Z').join('')}"/><rect x="-.1" y="6.55" width="4.300" height="2.200" rx=".2"/></svg>`;
   $('spain').innerHTML = s; const put = (e, lng, lat) => { const [x, y] = PX(lng, lat); e.style.left = (x - VB[0]) / VB[2] * 100 + '%'; e.style.top = (y - VB[1]) / VB[3] * 100 + '%'; $('spain').append(e); };
-  for (const id in CITIES) { const c = CITIES[id], b = el('button', choice.pack === id ? 'on' : '', c.name); b.type = 'button'; b.onclick = e => { e.stopPropagation(); choose({ name: c.name, lng: c.lng, lat: c.lat, spot: c.spot, pack: id }); }; put(b, c.lng, c.lat); }
-  if (!choice.pack) put(el('i', 'pin'), choice.lng, choice.lat);
-  $('where').textContent = (choice.pack ? `${choice.name}, ${choice.spot}.` : `${choice.name}.`) + (live ? ' Toca cualquier punto de España para empezar ahí.' : ' En esta prueba hay cinco ciudades.');
+  for (const id in CITIES) { const c = CITIES[id], b = el('button', choice.cid === id ? 'on' : '', c.name); b.type = 'button'; b.onclick = e => { e.stopPropagation(); choose(cityOf(id)); }; put(b, c.lng, c.lat); }
+  if (!choice.cid) put(el('i', 'pin'), choice.lng, choice.lat);
+  $('where').textContent = (choice.cid ? `${choice.name}, ${choice.spot}.` : `${choice.name}.`) + (live ? ' Toca cualquier punto de España para empezar ahí.' : ' En esta prueba hay cinco ciudades.');
 }
 $('spain').onclick = e => { if (!live) return; const r = $('spain').firstChild.getBoundingClientRect(), [x, y] = UN(VB[0] + (e.clientX - r.left) / r.width * VB[2], VB[1] + (e.clientY - r.top) / r.height * VB[3]); if (!inSpain(x, y)) return toast('Por ahora el juego solo funciona en España'); pickTown(x, y); };
 let picking = 0;
@@ -415,11 +436,11 @@ $('name').value = S.name; $('adult').checked = S.adult; $('name').oninput = e =>
 $('play').onclick = async () => {
   S.name = $('name').value.trim(); if (!S.name) { $('name').focus(); return toast('Ponle un nombre a tu avatar'); }
   if (!$('adult').checked) { $('age').scrollIntoView(); return toast('El juego es para mayores de 16 años'); } S.adult = true;
-  $('play').disabled = true; me.name = S.name; me.label(); const same = S.home && S.home.lng === choice.lng && S.home.lat === choice.lat; S.home = choice; if (choice.pack) S.city = choice.pack;
-  if (same && S.pos) { const q = toM(...S.pos); if (Math.hypot(...q) <= S.radius * 1000) { [P.x, P.y] = q; N.x = P.x; N.y = P.y; } }
-  try { pois = choice.pack ? await json(`tiles/${choice.pack}/pois.json`) : await livePois(); } catch { pois = []; }
+  $('play').disabled = true; me.name = S.name; me.label(); const same = S.home && S.home.lng === choice.lng && S.home.lat === choice.lat; S.home = choice; if (choice.cid) S.city = choice.cid;
+  if (same && S.pos) { const q = toM(...S.pos); if (Math.hypot(...q) <= S.radius * 1000) { [P.x, P.y] = q; N.x = P.x; N.y = P.y; streets.free = true; } }
+  try { pois = choice.cid ? await json(`tiles/${choice.cid}/pois.json`) : await livePois(); } catch { pois = []; }
   if (!bots.length) makeBots(); showPois(); await newDay(); gridAt = null; $('play').disabled = false; mode = 'play'; show(''); P.h = view.b; me.dress({ ...S.look }, S.riding ? S.car : ''); rideBtn(); me.emote = '';
   save(); connect();
 };
-liveReady.then(() => { $('gps').hidden = !live; drawSpain(); }); drawSpain(); drawQuest(); show('start'); requestAnimationFrame(frame);
+liveReady.then(() => { $('gps').hidden = !live; if (live && choice.pack && mode === 'start') choose(cityOf(choice.cid)); else drawSpain(); }); drawSpain(); drawQuest(); show('start'); requestAnimationFrame(frame);
 window.RealLive = { streets, N, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, toM, target };
