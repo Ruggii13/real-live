@@ -1,0 +1,73 @@
+// Red de calles real (OpenStreetMap): un grafo por el que se mueven el avatar y los vecinos.
+import { VectorTile, PbfReader } from './lib/vector-tile.js';
+const Z = 14, E = 4096, CELL = 40;
+export const ROADW = { motorway: 15, trunk: 14, primary: 13, secondary: 11, tertiary: 9, minor: 7, service: 4.5, path: 3 };
+const near = (e, x, y) => { const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, t = Math.max(0, Math.min(1, ((x - e.a.x) * dx + (y - e.a.y) * dy) / (dx * dx + dy * dy || 1))), px = e.a.x + dx * t, py = e.a.y + dy * t; return { e, x: px, y: py, d: Math.hypot(x - px, y - py) }; };
+const cells = (x0, y0, x1, y1, f) => { for (let u = Math.floor(Math.min(x0, x1) / CELL); u <= Math.floor(Math.max(x0, x1) / CELL); u++) for (let v = Math.floor(Math.min(y0, y1) / CELL); v <= Math.floor(Math.max(y0, y1) / CELL); v++) f(u + ',' + v); };
+
+export class Streets {
+  constructor(load, toM) { this.load = load; this.toM = toM; this.reset(); }
+  reset() { this.tiles = new Map(); this.cells = new Map(); this.nodes = new Map(); this.border = new Map(); this.run = {}; this.stop(); this.edge = null; }
+  stop() { this.plan = null; }
+  update(lng, lat, side) {
+    const n = 2 ** Z, fx = (lng + 180) / 360 * n, fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n, r = 800 / side, run = this.run;
+    for (let x = Math.floor(fx - r); x <= Math.floor(fx + r); x++) for (let y = Math.floor(fy - r); y <= Math.floor(fy + r); y++) { const k = x + '/' + y; if (!this.tiles.has(k)) { const c = { lines: [] }; this.tiles.set(k, c); this.read(x, y, c, run).catch(() => setTimeout(() => run === this.run && this.tiles.delete(k), 3000)); } }
+  }
+  async read(tx, ty, c, run) {
+    const data = await this.load(tx, ty); if (run !== this.run || !data.byteLength) return;
+    const n = 2 ** Z, ll = (a, b) => [a / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * b / n))) * 180 / Math.PI], [ox, oy] = this.toM(...ll(tx, ty)), k = (this.toM(...ll(tx + 1, ty))[0] - ox) / E, l = new VectorTile(new PbfReader(new Uint8Array(data))).layers.transportation;
+    const segs = [], grid = new Map();
+    for (let i = 0; i < (l?.length || 0); i++) {
+      const f = l.feature(i), cl = f.properties.class, w = ROADW[cl]; if (!w || f.type !== 2) continue; const air = !!f.properties.brunnel;
+      for (const r of f.loadGeometry()) {
+        let len = 0; const p = r.map(q => [ox + q.x * k, oy - q.y * k]); for (let j = 1; j < r.length; j++) {
+          len += Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1]);
+          let t0 = 0, t1 = 1; const a = r[j - 1], b = r[j]; // cada tesela aporta solo lo que cae dentro de ella
+          for (const [s, d] of [[a.x, b.x - a.x], [a.y, b.y - a.y]]) { if (!d) { if (s < 0 || s >= E) t1 = -1; continue; } const u = -s / d, v = (E - s) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+          if (t1 - t0 < 1e-6) continue; const at = t => [(a.x + (b.x - a.x) * t) * k, -(a.y + (b.y - a.y) * t) * k], A = at(t0), B = at(t1), s = { A, B, air, w, cut: [0, 1], len: Math.hypot(B[0] - A[0], B[1] - A[1]) }; if (s.len < .01) continue;
+          segs.push(s); cells(A[0], A[1], B[0], B[1], q => { let e = grid.get(q); if (!e) grid.set(q, e = []); e.push(s); });
+        }
+        if (f.properties.brunnel !== 'tunnel') c.lines.push({ p, len, w, cl });
+      }
+    }
+    // cruces: donde dos calles se tocan, aunque el mapa no traiga un vértice ahí
+    const seen = new Set(); let id = 0; for (const s of segs) s.i = id++;
+    for (const g of grid.values()) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+      const s = g[i], q = g[j], key = s.i * 1e6 + q.i; if (seen.has(key)) continue; seen.add(key);
+      const dx = s.B[0] - s.A[0], dy = s.B[1] - s.A[1], ex = q.B[0] - q.A[0], ey = q.B[1] - q.A[1], det = dx * ey - dy * ex; if (Math.abs(det) < .02 * s.len * q.len) continue;
+      const fx = q.A[0] - s.A[0], fy = q.A[1] - s.A[1], t = (fx * ey - fy * ex) / det, u = (fx * dy - fy * dx) / det, et = .7 / s.len, eu = .7 / q.len; if (t < -et || t > 1 + et || u < -eu || u > 1 + eu) continue;
+      const end = t < et || t > 1 - et || u < eu || u > 1 - eu; if (s.air !== q.air && !end || s.air && q.air && !end) continue; // por un puente no se baja a la calle de debajo
+      s.cut.push(Math.max(0, Math.min(1, t))); q.cut.push(Math.max(0, Math.min(1, u)));
+    }
+    const node = (x, y) => { const X = x + ox, Y = y + oy; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const m = this.nodes.get((Math.round(X) + a) + ',' + (Math.round(Y) + b)); if (m && Math.hypot(m.x - X, m.y - Y) < .75) return m; } const m = { x: X, y: Y, to: [] }; this.nodes.set(Math.round(X) + ',' + Math.round(Y), m); return m; }, S = E * k;
+    const link = (a, b, w) => { const e = { a, b, w, len: Math.hypot(a.x - b.x, a.y - b.y) }; a.to.push({ n: b, len: e.len, e }); b.to.push({ n: a, len: e.len, e }); cells(a.x, a.y, b.x, b.y, q => { let z = this.cells.get(q); if (!z) this.cells.set(q, z = []); z.push(e); }); };
+    for (const s of segs) { s.cut.sort((a, b) => a - b); let p = null; for (const t of s.cut) { const x = s.A[0] + (s.B[0] - s.A[0]) * t, y = s.A[1] + (s.B[1] - s.A[1]) * t, m = node(x, y); if (p && p !== m) link(p, m, s.w); p = m;
+      const side = x < .3 ? 'v' + tx + '/' + ty : x > S - .3 ? 'v' + (tx + 1) + '/' + ty : y > -.3 ? 'h' + tx + '/' + ty : y < -S + .3 ? 'h' + tx + '/' + (ty + 1) : ''; if (side) { let z = this.border.get(side); if (!z) this.border.set(side, z = new Set()); for (const o of z) if (o !== m && Math.hypot(o.x - m.x, o.y - m.y) < 2 && !m.to.some(q => q.n === o)) link(m, o, s.w); z.add(m); } } }
+    this.changed = true; this.stop();
+  }
+  get lines() { const o = []; for (const c of this.tiles.values()) o.push(...c.lines); return o; }
+  big(n) { const s = new Set([n]), q = [n]; while (q.length && s.size < 250) for (const t of q.pop().to) if (!s.has(t.n)) { s.add(t.n); q.push(t.n); } return s.size >= 250; }
+  snap(x, y) { // punto de calle más cercano, evitando trozos sueltos sin salida
+    const u0 = Math.floor(x / CELL), v0 = Math.floor(y / CELL), c = new Map(); for (let r = 0; r < 14; r++) { for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v++) if (Math.max(Math.abs(u), Math.abs(v)) === r) for (const e of this.cells.get((u0 + u) + ',' + (v0 + v)) || []) c.set(e, near(e, x, y)); if (r < 1) continue; const b = [...c.values()].filter(q => q.d < r * CELL).sort((a, b) => a.d - b.d).find(q => this.big(q.e.a)); if (b) return b; }
+    return [...c.values()].sort((a, b) => a.d - b.d)[0] || null;
+  }
+  // Busca el mejor recorrido por calles hacia (vx, vy) y devuelve los puntos por los que pasar
+  route(x, y, vx, vy) {
+    if (!this.edge) { const q = this.snap(x, y); if (!q) return null; this.edge = q.e; }
+    const dist = new Map(), prev = new Map(), open = [], done = new Set(); let best = null;
+    const add = (n, d, p) => { if (d < (dist.get(n) ?? 1e9)) { dist.set(n, d); prev.set(n, p); open.push(n); } };
+    for (const n of [this.edge.a, this.edge.b]) { const d = Math.hypot(n.x - x, n.y - y); if (d < .05) for (const t of n.to) { if (((t.n.x - n.x) * vx + (t.n.y - n.y) * vy) > -.25 * t.len) add(t.n, t.len, { e: t.e, n: null }); } else if ((n.x - x) * vx + (n.y - y) * vy > -.25 * d) add(n, d, { e: this.edge, n: null }); }
+    while (open.length) {
+      let m = 0; for (let i = 1; i < open.length; i++) if (dist.get(open[i]) < dist.get(open[m])) m = i; const n = open.splice(m, 1)[0]; if (done.has(n)) continue; done.add(n);
+      const d = dist.get(n), dx = n.x - x, dy = n.y - y, f = dx * vx + dy * vy, g = f - .35 * Math.abs(dx * vy - dy * vx) - .2 * d; if (f > .5 && (!best || g > best.g)) best = { n, g };
+      if (d < 340 && done.size < 900) for (const t of n.to) if (!done.has(t.n)) add(t.n, d + t.len, { e: t.e, n });
+    }
+    if (!best || best.g < -6) return null; const path = []; for (let n = best.n; n; n = prev.get(n).n) path.unshift({ n, e: prev.get(n).e, x: n.x, y: n.y }); return path;
+  }
+  walk(x, y, vx, vy, dist) { // avanza `dist` metros
+    const p = this.plan; if (!p || !p.path.length || p.vx * vx + p.vy * vy < .985 || p.left < 0) { const path = this.route(x, y, vx, vy); this.plan = path && { path, vx, vy, left: 90 }; if (!path) return { x, y }; }
+    const q = this.plan; q.left -= dist;
+    while (dist > 1e-6 && q.path.length) { const t = q.path[0], d = Math.hypot(t.x - x, t.y - y); this.edge = t.e; if (d > dist) { x += (t.x - x) / d * dist; y += (t.y - y) / d * dist; dist = 0; } else { x = t.x; y = t.y; dist -= d; q.path.shift(); } }
+    return { x, y };
+  }
+}

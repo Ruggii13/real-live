@@ -20,7 +20,7 @@ const box = (x, y, z) => g(`b${x}_${y}_${z}`, () => {
 const add = (p, ge, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(ge, m); o.castShadow = o.receiveShadow = true; o.position.set(x, y, z); p.add(o); return o; };
 
 export function shadow(r) {
-  const m = new T.Mesh(g('sh', () => new T.CircleGeometry(1, 28)), new T.MeshBasicMaterial({ color: '#3a1238', transparent: true, opacity: .28, depthWrite: false }));
+  const m = new T.Mesh(g('sh', () => new T.CircleGeometry(1, 28)), new T.MeshBasicMaterial({ color: '#8fd3ff', transparent: true, opacity: .45, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.y = .06; m.scale.setScalar(r); return m;
 }
 
@@ -92,8 +92,8 @@ export function coinMesh(n) {
   const i = new T.InstancedMesh(ge, mat('#ffcf33', { emissive: '#8a5200' }), n); i.frustumCulled = false; i.count = 0; return i;
 }
 export function beacon() {
-  const b = new T.Group(), m = new T.MeshBasicMaterial({ color: '#f2553d', transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false });
-  const ray = new T.Mesh(new T.CylinderGeometry(.8, .8, 90, 24, 1, true), m); ray.position.y = 45; b.add(ray);
-  const ring = new T.Mesh(new T.TorusGeometry(4, .18, 8, 40), new T.MeshBasicMaterial({ color: '#f2553d' })); ring.rotation.x = Math.PI / 2; ring.position.y = .5; b.add(ring); b.userData.ring = ring; return b;
+  const b = new T.Group(), m = new T.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: .4, side: T.DoubleSide, depthWrite: false });
+  const ray = new T.Mesh(new T.CylinderGeometry(.35, .35, 9, 24, 1, true), m); ray.position.y = 4.5; b.add(ray);
+  const ring = new T.Mesh(new T.TorusGeometry(4, .18, 8, 40), new T.MeshBasicMaterial({ color: '#ffd166' })); ring.rotation.x = Math.PI / 2; ring.position.y = .5; b.add(ring); b.userData.ring = ring; return b;
 }
 export { T };
