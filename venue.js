@@ -1,5 +1,5 @@
 // Interiores de bares, discotecas y restaurantes. Cada local tiene siempre el mismo aspecto, sacado de su nombre y su sitio.
-import { T, person, animate, mat, cyl, box, sph, add } from './avatars.js?v=7';
+import { T, person, animate, mat, cyl, box, sph, add } from './avatars.js?v=8';
 
 export const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'disco', restaurant: 'resto', food_court: 'resto' };
 // Carta: [nombre, precio en monedas, forma, color, color 2]
@@ -50,9 +50,9 @@ export class Venue {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = a; this.sc.add(g); add(g, cyl(.25, .25, .07), mat(color), 0, y - .035, 0); if (y > .55) { add(g, cyl(.035, .035, y - .05, 10), mat('#3a3a40'), 0, y / 2, 0); add(g, cyl(.2, .22, .04), mat('#3a3a40'), 0, .02, 0); } else { for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(g, cyl(.025, .025, y, 8), mat('#3a2a20'), i * .16, y / 2, j * .16); add(g, box(.42, .4, .05), mat(color), 0, y + .3, -.27); }
   }
   seat(x, z, a, y, dx, ty, more) { this.seats.push({ x, z, a, y, ix: x + Math.sin(a) * dx, iz: z + Math.cos(a) * dx, iy: ty, ...more }); }
-  table(x, z, along, cloth) {
-    add(this.sc, cyl(.05, .05, .66, 10), mat('#33302e'), x, .33, z); add(this.sc, cyl(.26, .28, .04), mat('#33302e'), x, .02, z); add(this.sc, cyl(.48, .48, .05, 28), mat(cloth || this.wood), x, .68, z); if (cloth) { add(this.sc, cyl(.485, .5, .16, 28), mat(cloth, { side: T.DoubleSide }), x, .6, z); add(this.sc, cyl(.03, .03, .12, 10), mat('#fff8e6'), x, .76, z); const f = add(this.sc, sph(.025), new T.MeshBasicMaterial({ color: '#ffcf5c' }), x, .84, z); f.scale.y = 1.7; this.fx.push(t => f.scale.x = .8 + Math.sin(t * 13 + x) * .25); }
-    this.block(x - .45, z - .45, x + .45, z + .45); for (const s of [-1, 1]) { const cx = along ? x + s * .82 : x, cz = along ? z : z + s * .82, a = along ? (s > 0 ? -Math.PI / 2 : Math.PI / 2) : (s > 0 ? Math.PI : 0); this.chair(cx, cz, a, .42, cloth ? this.wood : this.accent); this.seat(cx, cz, a, .42, .52, .71); }
+  table(x, z, cloth) {   // mesa redonda para cuatro
+    add(this.sc, cyl(.05, .05, .66, 10), mat('#33302e'), x, .33, z); add(this.sc, cyl(.26, .28, .04), mat('#33302e'), x, .02, z); add(this.sc, cyl(.62, .62, .05, 32), mat(cloth || this.wood), x, .68, z); if (cloth) { add(this.sc, cyl(.625, .64, .16, 32), mat(cloth, { side: T.DoubleSide }), x, .6, z); add(this.sc, cyl(.03, .03, .12, 10), mat('#fff8e6'), x, .76, z); const f = add(this.sc, sph(.025), new T.MeshBasicMaterial({ color: '#ffcf5c' }), x, .84, z); f.scale.y = 1.7; this.fx.push(t => f.scale.x = .8 + Math.sin(t * 13 + x) * .25); }
+    this.block(x - .5, z - .5, x + .5, z + .5); for (const [s, along] of [[-1, 1], [-1, 0], [1, 1], [1, 0]]) { const cx = along ? x + s * .95 : x, cz = along ? z : z + s * .95, a = along ? (s > 0 ? -Math.PI / 2 : Math.PI / 2) : (s > 0 ? Math.PI : 0); this.chair(cx, cz, a, .42, cloth ? this.wood : this.accent); this.seat(cx, cz, a, .42, .52, .71); }
   }
   counter(x0, x1, z, stools) {
     const l = x1 - x0, m = (x0 + x1) / 2; add(this.sc, new T.BoxGeometry(l, .95, .5), mat(new T.Color(this.wood).multiplyScalar(.75)), m, .475, z); add(this.sc, new T.BoxGeometry(l + .14, .07, .66), mat(this.wood), m, .98, z); for (let x = x0 + .4; x < x1; x += .8) add(this.sc, new T.BoxGeometry(.62, .6, .02), mat(this.wood), x, .5, z + .26); this.block(x0 - .1, z - .35, x1 + .1, z + .35);
@@ -62,11 +62,11 @@ export class Venue {
     const b = this.waiter = person({ body: this.r() * 3 | 0, skin: this.r() * 5 | 0, hair: this.r() * 5 | 0, style: this.r() * 4 | 0, shirt: '#ffffff', pants: '#3a1238', hat: '', extra: '' }); add(b.userData.body, box(.46, .4, .04), mat(this.accent), 0, .55, .38); this.sc.add(b); this.base = [m, z - .72]; b.position.set(m, 0, z - .72); this.barX = [x0 + .4, x1 - .4]; this.barZ = z;
   }
   bar() {
-    const r = this.r; this.counter(-3.6, 1.6 + r() * 1.2, -2.45, 5); const lay = [[[-2.4, .9, 1], [.7, 1.5, 0], [3.5, .3, 0]], [[-2.2, .6, 0], [1, 1, 1], [3.6, 2.4, 0]], [[-1.6, 1.4, 1], [2, .4, 0], [3.2, 2.6, 1]]][r() * 3 | 0]; for (const [x, z, a] of lay) { this.table(x, z, a); this.lamp(x, z); }
+    const r = this.r; this.counter(-3.6, 1.6 + r() * 1.2, -2.45, 5); const lay = [[[-2.4, .9], [.7, 1.5], [3.5, .3]], [[-2.2, .6], [1, 1], [3.6, 2.4]], [[-1.6, 1.4], [2, .4], [3.2, 2.6]]][r() * 3 | 0]; for (const [x, z] of lay) { this.table(x, z); this.lamp(x, z); }
     for (const x of [-2.6, -.8, 1]) this.lamp(x, -2.45, 2.1); this.pictures(3); if (r() < .5) { add(this.sc, new T.BoxGeometry(1.5, .85, .06), mat('#111'), 3.6, 2, -D + .06); const s = add(this.sc, new T.PlaneGeometry(1.4, .75), new T.MeshBasicMaterial({ color: '#2f8f4f' }), 3.6, 2, -D + .1); this.fx.push(t => s.material.color.setHSL(.36, .5, .32 + Math.sin(t * 2) * .05)); } else { add(this.sc, box(.9, 1.7, .6), mat(this.accent, { emissive: '#331a00' }), 4.1, .85, -3.5); add(this.sc, box(.6, .5, .05), new T.MeshBasicMaterial({ color: '#fff0b0' }), 4.1, 1.2, -3.17); this.block(3.6, -4, 4.6, -3.1); }
   }
   resto() {
-    const r = this.r; this.counter(-3.4, -.2, -2.7, 0); const cl = r() < .5 ? '#fffaf0' : this.accent, lay = [[[-2.6, -.6, 1], [.3, -.6, 1], [3.2, -1.6, 0], [-1.6, 1.9, 1], [1.7, 1.7, 1]], [[-3, .3, 0], [-.5, -.5, 1], [2.4, -1.5, 1], [.2, 2, 1], [3.3, 1.4, 0]], [[-2.4, .1, 1], [1, -1.2, 1], [3.6, -.4, 0], [-.6, 2.3, 1], [2.4, 2.2, 1]]][r() * 3 | 0]; for (const [x, z, a] of lay) { this.table(x, z, a, cl); this.lamp(x, z); } this.pictures(4);
+    const r = this.r; this.counter(-3.4, -.2, -2.7, 0); const cl = r() < .5 ? '#fffaf0' : this.accent, lay = [[[-2.6, -.6], [.3, -.6], [3.2, -1.6], [-1.6, 1.9], [1.7, 1.7]], [[-3, .3], [-.5, -.5], [2.4, -1.5], [.2, 2], [3.3, 1.4]], [[-2.4, .1], [1, -1.2], [3.6, -.4], [-.6, 2.3], [2.4, 2.2]]][r() * 3 | 0]; for (const [x, z] of lay) { this.table(x, z, cl); this.lamp(x, z); } this.pictures(4);
     // ventana a la cocina
     add(this.sc, new T.BoxGeometry(2.2, 1.1, .05), mat('#4a3a2c'), 2.2, 1.6, -D + .03); add(this.sc, new T.PlaneGeometry(2, .9), new T.MeshBasicMaterial({ color: '#ffd9a0' }), 2.2, 1.6, -D + .07); for (let i = 0; i < 4; i++) add(this.sc, cyl(.13, .1, .1), mat('#777c84', { metalness: .5 }), 1.5 + i * .45, 1.95, -D + .16);
   }
@@ -79,7 +79,7 @@ export class Venue {
     const ball = add(this.sc, new T.IcosahedronGeometry(.34, 2), new T.MeshStandardMaterial({ color: '#dfe6ff', metalness: .9, roughness: .15, flatShading: true, emissive: '#50586f' }), 1.6, 2.75, .2); this.fx.push(t => ball.rotation.y = t);
     for (let i = 0; i < 4; i++) { const p = new T.Group(); p.position.set(-.2 + i * 1.2, 3.2, .2); const c = add(p, g4(), new T.MeshBasicMaterial({ transparent: true, opacity: .13, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), 0, -1.6, 0); this.sc.add(p); this.fx.push(t => { p.rotation.set(Math.sin(t * .9 + i * 2) * .5, 0, Math.cos(t * .7 + i) * .55); c.material.color.setHSL((hue + i * .25 + t * .05) % 1, 1, .55); }); }
     for (let i = 0; i < 9; i++) this.seat(.05 + (i % 3) * 1.55 + (r() - .5) * .3, -1 + (i / 3 | 0) * 1.2 + (r() - .5) * .2, r() * 6.28, .05, 0, 0, { dance: true });
-    for (const [x, z] of [[-3.3, .3], [-3, 2.1]]) { this.table(x, z, 1); }
+    for (const [x, z] of [[-3.4, -.2], [-3.1, 2.5]]) this.table(x, z);
   }
   pictures(n) { for (let i = 0; i < n; i++) { const w = .5 + this.r() * .4, h = .5 + this.r() * .3, z = -3 + i * 1.45, c = new T.Color().setHSL(this.r(), .5, .55); add(this.sc, box(.05, h + .1, w + .1), mat('#3a2a20'), -W + .03, 1.7, z); add(this.sc, box(.03, h, w), mat(c), -W + .06, 1.7, z); add(this.sc, sph(h * .22), mat(c.clone().offsetHSL(.4, 0, .15)), -W + .07, 1.7, z).scale.x = .15; } }
 

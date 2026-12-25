@@ -1,7 +1,7 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=7';
-import { Streets, ROADW, nearestTown } from './streets.js?v=7';
-import { Net } from './net.js?v=7';
-import { Venue, itemOf } from './venue.js?v=7';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=8';
+import { Streets, ROADW, nearestTown } from './streets.js?v=8';
+import { Net } from './net.js?v=8';
+import { Venue, itemOf } from './venue.js?v=8';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -475,7 +475,8 @@ function tapVenue(x, y) { // tocar en el mapa el icono de un local
 }
 function enterVenue(q) {
   room ||= new Venue($('venue')); room.open(q.kind, q.name, q.key); P.v = me.v = P.t = 0; P.emote = me.emote = ''; const v = room; inside = { q, v, o: '', on: 0 }; for (const a of peers.values()) a.label(); syncRoom(true);
-  inside.me = v.guest('me', S.look, -1); v.go(inside.me, v.freeSeat(false, inside.me)); v.az = .55; v.el = .5; v.focus = null; inside.me.done = m => { inside.o = ''; netT = 0; toast(m.s === 'plato' ? '¡Qué rico! ¿Pides algo más?' : 'Vaso vacío. ¿Otra ronda?'); };
+  inside.me = v.guest('me', S.look, -1); const pal = [...peers.values()].map(a => v.guests.get(a.id)).filter(g => g && !v.seats[g.seat]?.dance)[0]; v.go(inside.me, v.freeSeat(false, inside.me, pal && [pal.x, pal.z]));   // al lado de quien ya esté dentro
+  v.az = .55; v.el = .5; v.focus = null; inside.me.done = m => { inside.o = ''; netT = 0; toast(m.s === 'plato' ? '¡Qué rico! ¿Pides algo más?' : 'Vaso vacío. ¿Otra ronda?'); };
   $('venue').hidden = $('vpanel').hidden = false; document.body.classList.add('inside'); $('vname').textContent = q.name; $('vsub').textContent = KINDS[q.kind] + ' · toca otro sitio para cambiarte'; goal.hidden = true; for (const b of bots) b.tag.hidden = true;
   $('vmenu').replaceChildren(...v.menu.map(m => { const b = el('button'), s = el('span'); b.type = 'button'; if (m.p) s.append(el('i', 'coin'), String(m.p)); else s.append('Gratis'); b.append(el('b', '', m.n), s); b.onclick = () => orderItem(m); return b; })); $('vmenu').scrollLeft = 0; danceBtn(); netT = 0;
 }
@@ -561,7 +562,7 @@ function drawPresets() { // retratos de los avatares, dibujados una sola vez
 }
 drawPresets();
 async function livePois() { // en vivo, los lugares salen del propio mapa cargado
-  await new Promise(r => { const t = setTimeout(r, 9000), f = () => map.isSourceLoaded('omt') ? (clearTimeout(t), r()) : setTimeout(f, 200); f(); });
+  await new Promise(r => { const t = setTimeout(r, 9000), f = () => map.getSource('omt') && map.isSourceLoaded('omt') ? (clearTimeout(t), r()) : setTimeout(f, 200); f(); });
   const K = { museum: 'museo', monument: 'monumento', attraction: 'lugar', castle: 'castillo', theatre: 'teatro', stadium: 'estadio', park: 'parque', garden: 'parque', place_of_worship: 'lugar', town_hall: 'lugar', library: 'lugar' };
   return map.querySourceFeatures('omt', { sourceLayer: 'poi' }).map(f => [f.properties['name:es'] || f.properties.name, K[f.properties.class] || K[f.properties.subclass], ...f.geometry.coordinates]).filter(p => p[0] && p[1]);
 }
