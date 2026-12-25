@@ -14,11 +14,13 @@ Juego en tercera persona sobre el mapa real. Es una web estática: no hay que co
 - Los locales (bares, discotecas, restaurantes, tiendas...) salen de OpenStreetMap a través de OpenFreeMap. Los emojis y tipos se cambian en `VENUES`, en `game.js`. Los mapas incluidos no traen locales.
 
 ## Jugadores, chat y voz
-- `net.js`: los navegadores se conectan directamente entre sí (WebRTC cifrado) con Trystero. No hay servidor propio ni coste. Para encontrarse usan repetidores públicos Nostr, que solo ven avisos cifrados.
-- Coinciden los jugadores que están en la misma zona del mapa (unos 4 km) y en el mismo grupo de edad (16-17 o 18+, según lo que declaren).
-- Chat y voz solo funcionan cuando los dos han aceptado y están a menos de 300 m. Se puede bloquear a alguien; el bloqueo se guarda en el navegador.
+- `net.js`: los jugadores se comunican a través de dos repetidores públicos MQTT (HiveMQ y EMQX), gratis y sin cuenta. Funciona en cualquier red y nadie ve la IP de los demás. Son servicios pensados para pruebas, sin garantías: para abrirlo al público hace falta un servidor propio.
+- Coinciden los jugadores a unos 5 km en el mapa y en el mismo grupo de edad (16-17 o 18+, según lo que declaren).
+- Chat y voz solo funcionan cuando los dos han aceptado y están a menos de 300 m. Van cifrados de persona a persona (ECDH + AES-GCM). La posición del avatar la puede leer cualquiera que entre en la zona.
+- Se puede bloquear a alguien; el bloqueo se guarda en el navegador. No hay moderación ni denuncias.
+- `?ir=longitud,latitud` abre el juego en ese punto: es el enlace de invitación.
 - Con GPS se empieza a 300-700 m del punto real, siempre con el mismo desvío, y solo se envía la posición del avatar.
-- Límites: sin servidor TURN, una parte de las conexiones (redes móviles o de empresa muy cerradas) no se consigue. En una conexión directa, el navegador del otro jugador recibe tu dirección IP. No hay moderación ni denuncias.
+- Al publicar cambios, sube el número `?v=` en `index.html` y en los `import` de `game.js` para que nadie se quede con la versión anterior.
 
 ## Licencias
-Mapa © OpenStreetMap contributors (ODbL), esquema © OpenMapTiles (CC BY 4.0), extracto preparado por over-map/velix. Contorno de España: es-atlas (MIT), datos del IGN. MapLibre GL JS (BSD-3-Clause), three.js (MIT), Trystero (MIT).
+Mapa © OpenStreetMap contributors (ODbL), esquema © OpenMapTiles (CC BY 4.0), extracto preparado por over-map/velix. Contorno de España: es-atlas (MIT), datos del IGN. MapLibre GL JS (BSD-3-Clause), three.js (MIT).

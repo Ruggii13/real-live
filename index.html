@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Real Live es el prototipo jugable de un juego móvil en tercera persona sobre el mapa real de ciudades españolas, al estilo de Pokémon GO. Un avatar pequeño se mueve con joystick por las calles reales de un mapa oscuro, con un límite de 5 km. Incluye misiones diarias, monedas, tienda de ropa y coches, vecinos simulados, y chat y voz con otros jugadores conectados.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="intro">
 <div id="map" aria-label="Mapa de la ciudad en 3D"></div>
@@ -57,7 +57,7 @@
   <button type="button" id="req" class="main" hidden></button>
   <form id="say"><input id="msg" maxlength="140" autocomplete="off" placeholder="Escribe a quien esté cerca" aria-label="Mensaje"><button class="main">Enviar</button></form></section>
 
-<section id="people" class="sheet"><header><h2>Jugadores en tu zona</h2><button class="x" type="button">Cerrar</button></header><div id="plist"></div><p class="note" id="pnone">Ahora mismo no hay nadie más. Para encontrarte con alguien, entrad los dos en la misma ciudad.</p></section>
+<section id="people" class="sheet"><header><h2>Jugadores en tu zona</h2><button class="x" type="button">Cerrar</button></header><div id="plist"></div><p class="note" id="pnone"></p><button type="button" id="invite" class="main">Invitar a este sitio</button></section>
 
 <section id="settings" class="sheet"><header><h2>Ajustes</h2><button class="x" type="button">Cerrar</button></header>
   <label for="radius">Radio de juego: <b id="rtxt"></b></label>
@@ -70,6 +70,6 @@
 <div id="ovbar"><b>Tu zona de juego</b><button type="button" id="ovclose" class="main">Volver a la calle</button></div>
 <div id="attr">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://openmaptiles.org/">OpenMapTiles</a></div>
 <script src="lib/maplibre-gl.js"></script>
-<script type="module" src="game.js"></script>
+<script type="module" src="game.js?v=4"></script>
 </body>
 </html>
