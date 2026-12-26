@@ -1,6 +1,6 @@
 // Red de calles real (OpenStreetMap): un grafo por el que se mueven el avatar y los vecinos.
 import { VectorTile, PbfReader } from './lib/vector-tile.js';
-import { KIND, hash } from './venue.js?v=12';
+import { KIND, hash } from './venue.js?v=13';
 const Z = 14, E = 4096, CELL = 40;
 export const ROADW = { motorway: 15, trunk: 14, primary: 13, secondary: 11, tertiary: 9, minor: 7, service: 4.5, path: 3 };
 const near = (e, x, y) => { const dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, t = Math.max(0, Math.min(1, ((x - e.a.x) * dx + (y - e.a.y) * dy) / (dx * dx + dy * dy || 1))), px = e.a.x + dx * t, py = e.a.y + dy * t; return { e, x: px, y: py, d: Math.hypot(x - px, y - py) }; };

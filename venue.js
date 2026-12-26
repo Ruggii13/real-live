@@ -1,5 +1,5 @@
 // Interiores de bares, discotecas y restaurantes. Cada local tiene siempre el mismo aspecto, sacado de su nombre y su sitio.
-import { T, person, animate, randomLook, mat, cyl, box, sph, add } from './avatars.js?v=12';
+import { T, person, animate, randomLook, mat, cyl, box, sph, add } from './avatars.js?v=13';
 
 export const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'disco', restaurant: 'resto', food_court: 'resto' };
 // Carta: [nombre, precio en monedas, forma, color, color 2]

@@ -1,6 +1,6 @@
 // Juegos en grupo. Cada móvil enseña la partida y uno hace de anfitrión: reparte el estado a los demás. Si se va, le sustituye otro.
-import { Room, newCode } from './net.js?v=12';
-import { TEMAS, cuantas, frase, conNombre, alAzar } from './frases.js?v=12';
+import { Room, newCode } from './net.js?v=13';
+import { TEMAS, cuantas, frase, conNombre, alAzar } from './frases.js?v=13';
 import qrcode from './lib/qrcode.js';
 
 const LATIDO = 2500, FUERA = 13000, MAX = 20, RONDAS = 20, PREDICE = 30000, PROPIAS = 10, COD = /^[\w-]{22}$/;
@@ -12,7 +12,7 @@ class Partida {
   constructor(code, nombre, anfitrion, libre, cambia) {
     this.code = code; this.cambia = cambia; this.visto = new Map(); this.usadas = new Set(); this.nace = performance.now();
     let id; try { id = sessionStorage.getItem('rl:sala:' + code); } catch {} if (!clave(id)) id = [...crypto.getRandomValues(new Uint8Array(6))].map(v => v.toString(16).padStart(2, '0')).join(''); try { sessionStorage.setItem('rl:sala:' + code, id); } catch {}   // al recargar se vuelve al mismo puesto
-    this.yo = { id, n: nombre, listo: 0, r: 0, a: -1, mayor: 0, sig: 0, pv: 0, pr: [], fr: [] }; this.preds = new Map(); this.propias = new Map(); this.dichas = new Set(); this.cola = []; this.e = anfitrion ? { v: 1, h: id, f: 'sala', libre, js: [this.ficha(id, nombre)], fuera: [], t: '', r: 0, q: 0, w: -1, x: '', c: 0, i: 0, tope: RONDAS, sinp: 0 } : null;
+    this.yo = { id, n: nombre, listo: 0, r: 0, a: -1, sig: 0, pv: 0, pr: [], fr: [] }; this.preds = new Map(); this.propias = new Map(); this.dichas = new Set(); this.cola = []; this.e = anfitrion ? { v: 1, h: id, f: 'sala', libre, js: [this.ficha(id, nombre)], fuera: [], t: '', r: 0, q: 0, w: -1, x: '', c: 0, i: 0, tope: RONDAS } : null;
     this.room = new Room(code, { status: () => { this.manda(); this.cambia(); }, message: d => this.recibe(d) }); this.reloj = setInterval(() => this.late(), LATIDO); this.rapido = setInterval(() => this.revisa(), 700);
   }
   ficha(id, n) { return { id, n, listo: 0, d: 0, a: -1, off: 0, v: 0, p: [], ac: 0, fa: 0, so: 0 }; }   // d tragos, v ya ha predicho, p su predicción, ac y fa aciertos y fallos, so veces que nadie lo vio venir
@@ -28,8 +28,8 @@ class Partida {
     if (d.k === 's' && d.e && typeof d.e === 'object') { const e = this.limpia(d.e); if (!e) return; if (e.x) this.dicha(e.x); const a = this.e; if (a && (e.v < a.v || e.v === a.v && e.h >= a.h)) return; this.visto.set(e.h, performance.now()); if (!a) this.nace = performance.now(); this.e = e; if (e.f === 'sala' && a && a.f !== 'sala') Object.assign(this.yo, { listo: 0 }); if (!a || JSON.stringify({ ...a, v: 0 }) !== JSON.stringify({ ...e, v: 0 })) this.cambia(); }
   }
   limpia(e) { // lo que llega de otro móvil nunca se da por bueno
-    if (!clave(e.h) || !Array.isArray(e.js) || !['sala', 'tema', 'edad', 'predice', 'frase', 'ver', 'fin'].includes(e.f)) return null;
-    return { v: entero(e.v), h: e.h, f: e.f, libre: !!e.libre, js: e.js.slice(0, MAX).filter(j => clave(j?.id)).map(j => ({ id: j.id, n: texto(j.n, 18) || 'Alguien', listo: j.listo ? 1 : 0, d: entero(j.d), a: [0, 1].includes(j.a) ? j.a : -1, off: j.off ? 1 : 0, v: j.v ? 1 : 0, p: claves(j.p), ac: entero(j.ac), fa: entero(j.fa), so: entero(j.so) })), fuera: Array.isArray(e.fuera) ? e.fuera.filter(clave).slice(0, 40) : [], t: Object.hasOwn(TEMAS, e.t) ? e.t : '', r: entero(e.r), q: entero(e.q), w: Number.isInteger(e.w) ? e.w : -1, x: e.libre ? '' : propia(e.x), c: entero(e.c), i: entero(e.i), tope: entero(e.tope), sinp: e.sinp ? 1 : 0 };
+    if (!clave(e.h) || !Array.isArray(e.js) || !['sala', 'tema', 'predice', 'frase', 'ver', 'fin'].includes(e.f)) return null;
+    return { v: entero(e.v), h: e.h, f: e.f, libre: !!e.libre, js: e.js.slice(0, MAX).filter(j => clave(j?.id)).map(j => ({ id: j.id, n: texto(j.n, 18) || 'Alguien', listo: j.listo ? 1 : 0, d: entero(j.d), a: [0, 1].includes(j.a) ? j.a : -1, off: j.off ? 1 : 0, v: j.v ? 1 : 0, p: claves(j.p), ac: entero(j.ac), fa: entero(j.fa), so: entero(j.so) })), fuera: Array.isArray(e.fuera) ? e.fuera.filter(clave).slice(0, 40) : [], t: Object.hasOwn(TEMAS, e.t) ? e.t : '', r: entero(e.r), q: entero(e.q), w: Number.isInteger(e.w) ? e.w : -1, x: e.libre ? '' : propia(e.x), c: entero(e.c), i: entero(e.i), tope: entero(e.tope) };
   }
   anota(d) { // solo el anfitrión: apunta lo que dice cada jugador
     const e = this.e; if (e.fuera.includes(d.id)) return; let j = e.js.find(q => q.id === d.id), toca = false;
@@ -37,7 +37,6 @@ class Partida {
     if (j.off) { j.off = 0; toca = true; } if (e.f === 'sala' && !!d.listo !== !!j.listo) { j.listo = d.listo ? 1 : 0; toca = true; }
     if (!e.libre && Array.isArray(d.fr)) { this.propias.set(d.id, d.fr.slice(0, PROPIAS).map(propia).filter(Boolean)); if (this.encola()) toca = true; }
     if ((e.f === 'predice' || e.f === 'frase') && d.r === e.r && d.pv) { this.preds.set(d.id, claves(d.pr).filter(q => q !== d.id)); if (!j.v) { j.v = 1; toca = true; } }
-    if (e.f === 'edad' && d.r === e.r && [1, 2].includes(d.mayor)) (this.edades ||= new Map()).set(d.id, d.mayor);
     if (e.f === 'frase' && d.r === e.r && [0, 1].includes(d.a) && j.a !== d.a) { j.a = d.a; toca = true; } if (e.f === 'ver' && d.sig === e.r) return this.otra(); if (toca) this.publica(); this.revisa();
   }
   encola() { // la cola va por orden de llegada; quien retira una frase la quita también de aquí
@@ -52,7 +51,6 @@ class Partida {
     for (const j of [...e.js]) if (j.id !== this.yo.id) { const off = t - (this.visto.get(j.id) || this.nace) > FUERA ? 1 : 0; if (off && e.f === 'sala') { e.js = e.js.filter(q => q !== j); toca = true; } else if (off !== j.off) { j.off = off; toca = true; } }
     const on = e.js.filter(j => !j.off);
     if (e.f === 'sala' && on.length > 1 && on.every(j => j.listo)) { e.f = 'tema'; toca = true; }
-    if (e.f === 'edad' && this.edades) { const m = on.map(j => this.edades.get(j.id)); if (m.includes(2)) { e.f = 'tema'; e.t = ''; e.sinp = 1; toca = true; } else if (m.every(v => v === 1)) { this.empieza(); return; } }
     if (e.f === 'predice') { if (this.plazoR !== e.r) { this.plazoR = e.r; this.plazo = t + PREDICE + 1500; } if (on.length && on.every(j => j.v) || t > this.plazo) { e.f = 'frase'; toca = true; } }
     if (e.f === 'frase' && on.length && on.every(j => j.a >= 0)) { this.puntua(); toca = true; }
     if (toca) this.publica();
@@ -63,7 +61,7 @@ class Partida {
     for (const j of e.js) if (j.a === 1) { j.d++; if (!vistos.has(j.id) && this.preds.size) j.so++; } e.f = 'ver';
   }
   // ---------- Órdenes del anfitrión ----------
-  tema(t) { const e = this.e; if (!this.host || t === 'picante' && (e.sinp || e.libre)) return; e.t = t; if (t === 'picante') { e.f = 'edad'; e.r++; this.edades = new Map(); this.publica(); } else this.empieza(); }
+  tema(t) { const e = this.e; if (!this.host || t === 'picante' && e.libre) return; e.t = t; this.empieza(); }
   empieza() { const e = this.e; for (const j of e.js) j.d = j.ac = j.fa = j.so = 0; e.i = 0; e.tope = RONDAS; this.nueva(); }
   nueva() {
     const e = this.e, K = 'rl:yn:' + e.t; let u; try { u = new Set(JSON.parse(localStorage.getItem(K) || '[]')); } catch { u = new Set(); } if (u.size > cuantas(e.t) * .7) u.clear();
@@ -98,7 +96,7 @@ export class Juegos {
   }
   ronda() { const c = this.p.code + this.p.e.r; if (this.finR === c) return; this.finR = c; this.fin = performance.now() + PREDICE; this.elige = new Set(); this.nadie = false; }
   van() { const on = this.p.e.js.filter(j => !j.off); return `${on.filter(j => j.v).length}/${on.length} han predicho`; }
-  predice() { const p = this.p; document.activeElement?.blur?.(); p.mio({ r: p.e.r, pv: 1, pr: [...this.elige] }); }
+  predice() { const p = this.p; document.activeElement?.blur?.(); p.mio({ r: p.e.r, a: -1, pv: 1, pr: [...this.elige] }); }
   vacia() { const i = this.app.$('jquien'); if (i) i.value = ''; }
   marca(id) { this.vacia(); this.nadie = false; this.elige.has(id) ? this.elige.delete(id) : this.elige.add(id); this.pinta(true); }
   escrito(i) { // nombre escrito a mano, tal como salga
@@ -132,9 +130,7 @@ export class Juegos {
         if (!e.libre) { const q = el('div'); q.id = 'jqr'; if (this.qrDe !== p.code) { const c = qrcode(0, 'M'); c.addData(this.url()); c.make(); this.qrDe = p.code; this.qr = c.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } q.innerHTML = this.qr; q.setAttribute('role', 'img'); q.setAttribute('aria-label', 'Código QR para entrar en la partida'); pon(P('Que tus amigos escaneen este código con la cámara del móvil.'), q); } else pon(P(`Partida abierta${this.app.sitio() ? ' en ' + this.app.sitio() : ''}. Quien esté cerca puede unirse desde Juegos.`, ''));
         const n = el('div', 'jnum', `${e.js.filter(j => j.listo).length}/${e.js.length}`); n.append(el('small', '', 'han pulsado JUGAR')); pon(n, gente(j => j.listo, true), B(p.yo.listo ? '✓ Listo. Toca para esperar' : 'JUGAR', () => p.mio({ listo: p.yo.listo ? 0 : 1 })), P(e.js.length < 2 ? 'Hacen falta al menos dos personas.' : 'Empieza cuando todos pulsen JUGAR. Después no entra nadie más.'), ...tuya()); if (!p.room.up) pon(P('Conectando…')); const c = B('Copiar enlace', async () => { try { await navigator.clipboard.writeText(this.url()); this.app.toast('Enlace copiado'); } catch { prompt('Copia este enlace:', this.url()); } }, ''); pon(caja(...(e.libre ? [] : [c]), salir()));
       } else if (e.f === 'tema') {
-        if (p.host) { pon(P('Elige la temática', '')); for (const t in TEMAS) { const [n, i, s] = TEMAS[t], no = t === 'picante' && (e.sinp || e.libre); pon(op(i, n, no ? (e.libre ? 'Solo en grupos con QR' : 'No disponible en este grupo') : s, () => p.tema(t), no)); } } else pon(P(`${jefe} está eligiendo la temática…`, 'jfrase')); pon(...tuya(), caja(salir()));
-      } else if (e.f === 'edad') {
-        const d = p.yo.r === e.r ? p.yo.mayor : 0; pon(P('Han elegido Picante. ¿Tienes 18 años o más?', 'jfrase'), P('Nadie ve tu respuesta. Si alguien no los tiene, se elige otra temática.')); const q = el('div', 'jdos'); for (const [t, v] of [['Sí, 18 o más', 1], ['No', 2]]) { const b = B(t, () => p.mio({ r: e.r, mayor: v }), d === v ? 'on' : ''); b.disabled = !!d; q.append(b); } pon(q, caja(salir()));
+        if (p.host) { pon(P('Elige la temática', '')); for (const t in TEMAS) { const [n, i, s] = TEMAS[t], no = t === 'picante' && e.libre; pon(op(i, n, no ? 'Solo en grupos con QR' : s, () => p.tema(t), no)); } } else pon(P(`${jefe} está eligiendo la temática…`, 'jfrase')); pon(...tuya(), caja(salir()));
       } else if (['predice', 'frase', 'ver'].includes(e.f)) {
         const mio = p.yo.r === e.r, on = e.js.filter(j => !j.off), nom = id => e.js.find(j => j.id === id)?.n || 'alguien'; titulo = `${TEMAS[e.t]?.[1] || ''} Yo nunca · ${e.i}/${e.tope}`; pon(P(e.x ? `Yo nunca ${e.x}.` : frase(e.t, e.q, e.js[e.w]?.n), 'jfrase')); if (e.x) pon(P('✍️ Frase del grupo'));
         if (e.f === 'predice' && !(mio && p.yo.pv)) {

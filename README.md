@@ -29,7 +29,7 @@ Juego en tercera persona sobre el mapa real. Es una web estática: no hay que co
 - Las frases que añade el grupo van a una cola y salen antes que las del juego.
 - «Yo nunca» tiene también su propia web, en el repositorio `yo-nunca`, con los mismos `juegos.js`, `frases.js`, `net.js` y `lib/qrcode.js`: los cambios hay que hacerlos en los dos.
 - El código del QR (`?g=...`) es también la clave con la que se cifra la partida: solo la lee quien lo tiene. Dirige el móvil de quien la creó y, si se va, otro toma el relevo.
-- La temática picante solo sale en grupos con QR y si todos confirman que son mayores de 18.
+- La temática picante solo sale en grupos con QR. No tiene frases sexuales, porque se juega desde los 16 y no se pregunta la edad.
 
 ## Licencias
 Mapa © OpenStreetMap contributors (ODbL), esquema © OpenMapTiles (CC BY 4.0), extracto preparado por over-map/velix. Contorno de España: es-atlas (MIT), datos del IGN. MapLibre GL JS (BSD-3-Clause), three.js (MIT), qrcode-generator de Kazuhiko Arase (MIT).
