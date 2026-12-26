@@ -1,8 +1,8 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR, COLORS, TOPS, OVERS, LOWS, SHOES, HATS, EXTRAS, STYLES, FACES, OUTFITS, FULL, LOOK0, GESTURES, cleanLook } from './avatars.js?v=11';
-import { Streets, ROADW, nearestTown } from './streets.js?v=11';
-import { Net } from './net.js?v=11';
-import { Juegos } from './juegos.js?v=11';
-import { Venue, itemOf } from './venue.js?v=11';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR, COLORS, TOPS, OVERS, LOWS, SHOES, HATS, EXTRAS, STYLES, FACES, OUTFITS, FULL, LOOK0, GESTURES, cleanLook } from './avatars.js?v=12';
+import { Streets, ROADW, nearestTown } from './streets.js?v=12';
+import { Net } from './net.js?v=12';
+import { Juegos } from './juegos.js?v=12';
+import { Venue, itemOf } from './venue.js?v=12';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };

@@ -2,7 +2,7 @@
 import * as T from './lib/three.module.min.js';
 
 // El muñeco y su ropa están en doll.js
-export * from './doll.js?v=11';
+export * from './doll.js?v=12';
 export const mat = (c, o) => new T.MeshStandardMaterial({ color: c, roughness: .8, ...o });
 const geo = {};
 const g = (k, f) => geo[k] ||= f();

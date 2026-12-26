@@ -24,8 +24,10 @@ Juego en tercera persona sobre el mapa real. Es una web estática: no hay que co
 - Al publicar cambios, sube el número `?v=` en `index.html` y en los `import` de `game.js` para que nadie se quede con la versión anterior.
 
 ## Juegos
-- `juegos.js`: botón Juegos y partida de «Yo nunca» (sala con QR, predicción de 30 segundos, trago o nada, resumen, frases propias y recuento con títulos). Número de frases por partida, segundos y máximo de jugadores, al principio del archivo.
+- `juegos.js`: botón Juegos y partida de «Yo nunca» (sala con QR, predicción de 30 segundos, trago o nada, resumen, cola de frases del grupo y recuento con títulos). Número de frases por partida, segundos y máximo de jugadores, al principio del archivo.
 - `frases.js`: las frases por temática. Se guardan como piezas que se combinan; para añadir más, basta con ampliar las listas. En la red solo viaja el número de cada frase, salvo las que escriben los jugadores.
+- Las frases que añade el grupo van a una cola y salen antes que las del juego.
+- «Yo nunca» tiene también su propia web, en el repositorio `yo-nunca`, con los mismos `juegos.js`, `frases.js`, `net.js` y `lib/qrcode.js`: los cambios hay que hacerlos en los dos.
 - El código del QR (`?g=...`) es también la clave con la que se cifra la partida: solo la lee quien lo tiene. Dirige el móvil de quien la creó y, si se va, otro toma el relevo.
 - La temática picante solo sale en grupos con QR y si todos confirman que son mayores de 18.
 
