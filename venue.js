@@ -1,5 +1,5 @@
 // Interiores de bares, discotecas y restaurantes. Cada local tiene siempre el mismo aspecto, sacado de su nombre y su sitio.
-import { T, person, animate, mat, cyl, box, sph, add } from './avatars.js?v=8';
+import { T, person, animate, randomLook, mat, cyl, box, sph, add } from './avatars.js?v=9';
 
 export const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'disco', restaurant: 'resto', food_court: 'resto' };
 // Carta: [nombre, precio en monedas, forma, color, color 2]
@@ -37,7 +37,7 @@ export class Venue {
     this.walls = [this.sc.children.filter(o => o.isMesh && o.position.z < -D + .2), this.sc.children.filter(o => o.isMesh && o.position.x < -W + .2)];   // se ocultan si la cámara se pone detrás
     this.sc.traverse(o => { if (o.material?.transparent || o.material?.isMeshBasicMaterial) o.castShadow = false; }); this.sz = ''; this.resize();
   }
-  randomLook() { const r = this.r, p = a => a[r() * a.length | 0]; return { body: r() * 3 | 0, skin: r() * 5 | 0, hair: r() * 5 | 0, style: r() * 4 | 0, shirt: p(['#f2553d', '#0f8fb3', '#2f8f63', '#ffd23f', 'rayas']), pants: p(['#284b8f', '#3a1238', '#d8b48a', '#c23a6b']), hat: '', extra: r() < .2 ? 'gafas' : '' }; }
+  randomLook() { return randomLook(this.r, { disco: ['De fiesta', 'Urbano'], resto: ['Arreglado', 'Formal', 'De fiesta', 'Casual'] }[this.kind] || ['Casual', 'Urbano', 'Arreglado']); }
   canvasTex(a, b, f) { const c = document.createElement('canvas'); c.width = a; c.height = b; f(c.getContext('2d'), a, b); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
   block(x0, z0, x1, z1) { for (let i = Math.floor((x0 + W) / CELL); i <= Math.floor((x1 + W) / CELL); i++) for (let j = Math.floor((z0 + D) / CELL); j <= Math.floor((z1 + D) / CELL); j++) this.solid.add(i + ',' + j); }
   sign() { // rótulo de neón con el nombre real del local
@@ -59,7 +59,7 @@ export class Venue {
     const n = stools; for (let i = 0; i < n; i++) { const x = x0 + l * (i + .5) / n; this.chair(x, z + .72, Math.PI, .62, this.accent); this.seat(x, z + .72, Math.PI, .62, .55, 1.02, { high: true }); }
     // estantería con botellas y camarero
     for (const y of [1.25, 1.75]) { add(this.sc, new T.BoxGeometry(l - .4, .05, .24), mat(this.wood), m, y, -D + .16); for (let x = x0 + .4; x < x1 - .3; x += .17) if (this.r() < .85) { const c = ['#3f8f4a', '#c9364e', '#e8b04a', '#5aa9d6', '#8d5534', '#e9e2d6'][this.r() * 6 | 0], h = .2 + this.r() * .12; add(this.sc, cyl(.045, .05, h, 10), mat(c, { roughness: .25 }), x, y + .03 + h / 2, -D + .16); add(this.sc, cyl(.018, .02, .09, 8), mat(c), x, y + .07 + h, -D + .16); } }
-    const b = this.waiter = person({ body: this.r() * 3 | 0, skin: this.r() * 5 | 0, hair: this.r() * 5 | 0, style: this.r() * 4 | 0, shirt: '#ffffff', pants: '#3a1238', hat: '', extra: '' }); add(b.userData.body, box(.46, .4, .04), mat(this.accent), 0, .55, .38); this.sc.add(b); this.base = [m, z - .72]; b.position.set(m, 0, z - .72); this.barX = [x0 + .4, x1 - .4]; this.barZ = z;
+    const b = this.waiter = person({ ...this.randomLook(), top: 'camisa', topC: 0, over: '', low: 'vestir', lowC: 1, shoe: 'retro', shoeC: 1, hat: '', extra: '' }); add(b.userData.body, box(.3, .34, .03), mat(this.accent), 0, .52, .2); this.sc.add(b); this.base = [m, z - .72]; b.position.set(m, 0, z - .72); this.barX = [x0 + .4, x1 - .4]; this.barZ = z;
   }
   bar() {
     const r = this.r; this.counter(-3.6, 1.6 + r() * 1.2, -2.45, 5); const lay = [[[-2.4, .9], [.7, 1.5], [3.5, .3]], [[-2.2, .6], [1, 1], [3.6, 2.4]], [[-1.6, 1.4], [2, .4], [3.2, 2.6]]][r() * 3 | 0]; for (const [x, z] of lay) { this.table(x, z); this.lamp(x, z); }
@@ -119,18 +119,18 @@ export class Venue {
       const here = s && !g.path.length; if (here) { g.sat = Math.min(1, (g.sat || 0) + dt * 3.5); g.a += Math.atan2(Math.sin(s.a - g.a), Math.cos(s.a - g.a)) * Math.min(1, dt * 9); }
       let sip = 0; if (g.item && here) { // cada 2,6 s, un trago o un bocado; a los seis se acaba
         g.eat += dt; const c = g.eat % 2.6 / 2.6, n = Math.min(6, g.eat / 2.6); sip = c > .3 && c < .75 ? Math.sin((c - .3) / .45 * Math.PI) : 0; sip = Math.min(1, sip * 1.6); const m = g.menu, left = 1 - n / 6, i = g.item;
-        if (m.s !== 'plato') { const held = sip > .04; if (held !== g.held) { g.held = held; if (held) { u.aR.add(i); i.position.set(0, -.36, .1); i.rotation.set(1.6, 0, 0); i.scale.setScalar(1.1); } else { this.sc.add(i); i.position.set(s.ix, s.iy, s.iz); i.rotation.set(0, 0, 0); i.scale.setScalar(1.25); } } const l = i.userData.liq; if (m.s !== 'taza') l.scale.y = Math.max(.02, left); else l.visible = left > .1; } else i.userData.food.children.forEach((e, k) => e.visible = k < Math.ceil(left * 9));
+        if (m.s !== 'plato') { const held = sip > .04; if (held !== g.held) { g.held = held; if (held) { u.hR.add(i); i.position.set(-.05, -.08, -.09); i.rotation.set(1.6, 0, 0); i.scale.setScalar(1); } else { this.sc.add(i); i.position.set(s.ix, s.iy, s.iz); i.rotation.set(0, 0, 0); i.scale.setScalar(1.25); } } const l = i.userData.liq; if (m.s !== 'taza') l.scale.y = Math.max(.02, left); else l.visible = left > .1; } else i.userData.food.children.forEach((e, k) => e.visible = k < Math.ceil(left * 9));
         if (n >= 6) { if (g.loop) g.eat = 0; else { this.drop(g); g.held = false; g.emote = 'wave'; g.until = this.t + 1.6; g.done?.(m); } }
       }
-      const dance = here && s.dance, em = g.emote && this.t < g.until ? g.emote : dance ? 'dance' : ''; animate(g.p, dt, v, em, here && !dance && g.sat > .3 ? 'silla' : '', sip); const y = here && !dance ? g.sat * (s.y - .2) : here ? .05 : 0; g.p.position.set(g.x, y, g.z); g.p.rotation.y = g.a; g.sh.position.y = .012 - y; g.sh.visible = !here || dance;
+      const dance = here && s.dance, em = g.emote && this.t < g.until ? g.emote : dance ? 'dance' : ''; animate(g.p, dt, v, em, here && !dance && g.sat > .3 ? 'silla' : '', sip); const y = here && !dance ? g.sat * (s.y - .36) : here ? .05 : 0; g.p.position.set(g.x, y, g.z); g.p.rotation.y = g.a; g.sh.position.y = .012 - y; g.sh.visible = !here || dance;
     }
     this.view();
   }
   work(dt) { // el camarero sale, sirve y vuelve
     const b = this.waiter; if (!b) return; const at = [b.position.x, b.position.z]; let v = 0;
-    if (!this.run) for (const g of this.guests.values()) if (g.order && !g.path.length && g.sat >= 1) { const s = this.seats[g.seat], i = this.item(g.order); i.scale.setScalar(1.25); b.userData.aR.add(i); i.position.set(0, -.34, .12); i.rotation.x = 1.3; const out = this.barX[1] + .75, high = s.high, side = high ? [[s.x, this.base[1]]] : [[out, this.base[1]], [out, this.barZ + .75], ...this.way(out, this.barZ + .75, s.x + Math.cos(s.a) * .55, s.z - Math.sin(s.a) * .55)]; this.run = { g, i, path: side, back: null }; break; }
-    const q = this.run; if (q?.stop && !q.back) { q.back = true; b.userData.aR.remove(q.i); q.path = [...(q.trail || []), this.base]; } if (q) { const p = q.path[0]; if (p) { const d = Math.hypot(p[0] - at[0], p[1] - at[1]), st = 3.2 * dt; v = 3; if (d > .01) b.rotation.y = Math.atan2(p[0] - at[0], p[1] - at[1]); if (d <= st) { b.position.x = p[0]; b.position.z = p[1]; (q.trail ||= []).unshift(p); q.path.shift(); } else { b.position.x += (p[0] - at[0]) / d * st; b.position.z += (p[1] - at[1]) / d * st; } } else if (!q.back) { q.back = true; b.userData.aR.remove(q.i); const m = q.g.order; if (m && this.guests.has(q.g.id)) { this.serve(q.g, m); } q.path = [...(q.trail || []).slice(1), this.base]; } else this.run = null; } else b.rotation.y *= .9;
-    animate(b, dt, v, ''); if (q && !q.back) b.userData.aR.rotation.set(-1.3, 0, .15);
+    if (!this.run) for (const g of this.guests.values()) if (g.order && !g.path.length && g.sat >= 1) { const s = this.seats[g.seat], i = this.item(g.order); i.scale.setScalar(1.25); b.userData.hR.add(i); i.position.set(-.04, -.1, .035); i.rotation.x = 1.6; const out = this.barX[1] + .75, high = s.high, side = high ? [[s.x, this.base[1]]] : [[out, this.base[1]], [out, this.barZ + .75], ...this.way(out, this.barZ + .75, s.x + Math.cos(s.a) * .55, s.z - Math.sin(s.a) * .55)]; this.run = { g, i, path: side, back: null }; break; }
+    const q = this.run; if (q?.stop && !q.back) { q.back = true; b.userData.hR.remove(q.i); q.path = [...(q.trail || []), this.base]; } if (q) { const p = q.path[0]; if (p) { const d = Math.hypot(p[0] - at[0], p[1] - at[1]), st = 3.2 * dt; v = 3; if (d > .01) b.rotation.y = Math.atan2(p[0] - at[0], p[1] - at[1]); if (d <= st) { b.position.x = p[0]; b.position.z = p[1]; (q.trail ||= []).unshift(p); q.path.shift(); } else { b.position.x += (p[0] - at[0]) / d * st; b.position.z += (p[1] - at[1]) / d * st; } } else if (!q.back) { q.back = true; b.userData.hR.remove(q.i); const m = q.g.order; if (m && this.guests.has(q.g.id)) { this.serve(q.g, m); } q.path = [...(q.trail || []).slice(1), this.base]; } else this.run = null; } else b.rotation.y *= .9;
+    animate(b, dt, v, ''); if (q && !q.back) { b.userData.aR.rotation.set(-1.2, 0, .1); b.userData.eR.rotation.set(-.4, 0, 0); }
   }
   emote(id, e, s = 4) { const g = this.guests.get(id); if (g) { g.emote = e; g.until = this.t + s; } }
   // ---------- Cámara ----------
@@ -142,7 +142,7 @@ export class Venue {
   }
   turn(dx, dy) { this.az -= dx * .006; this.el = Math.max(.12, Math.min(1.35, this.el + dy * .005)); }
   zoomBy(k) { this.zoom = Math.max(.7, Math.min(5, this.zoom * k)); }
-  screen(g, h = 1.65) { const v = new T.Vector3(g.x, g.p.position.y + h, g.z).project(this.cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
+  screen(g, h = 1.85) { const v = new T.Vector3(g.x, g.p.position.y + h, g.z).project(this.cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
   pick(px, py) { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2), this.cam); const h = r.intersectObject(this.floor)[0]; return h ? [h.point.x, h.point.z] : null; }
   close() { if (!this.sc) return; this.sc.traverse(o => { if (o.material?.map) o.material.map.dispose(); o.material?.dispose?.(); }); this.sc = null; this.run = null; this.waiter = null; this.focus = null; this.zoom = 1; this.guests.clear(); }
 }

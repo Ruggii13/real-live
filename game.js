@@ -1,7 +1,7 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR } from './avatars.js?v=8';
-import { Streets, ROADW, nearestTown } from './streets.js?v=8';
-import { Net } from './net.js?v=8';
-import { Venue, itemOf } from './venue.js?v=8';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR, COLORS, TOPS, OVERS, LOWS, SHOES, HATS, EXTRAS, STYLES, FACES, OUTFITS, FULL, LOOK0, cleanLook } from './avatars.js?v=9';
+import { Streets, ROADW, nearestTown } from './streets.js?v=9';
+import { Net } from './net.js?v=9';
+import { Venue, itemOf } from './venue.js?v=9';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -13,17 +13,14 @@ const json = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(
 // ---------- Ajustes del juego: aquí se cambia el equilibrio ----------
 const CFG = { walk: 20, near: 32, hear: 300, coin: 5, coinReach: 11, visitReach: 60, enter: 40, size: 25, zoom: 17.4, tilt: 38, speeds: { patinete: 32, utilitario: 44, suv: 48, deportivo: 62 } };   // size: alto del avatar en píxeles
 const LIVE_TILES = 'https://tiles.openfreemap.org/planet';   // mapa de toda España, gratuito y sin clave
-const SHIRTS = [['#f2553d', 'Coral', 0], ['#0f8fb3', 'Azulejo', 40], ['#2f8f63', 'Retiro', 40], ['#ffd23f', 'Sol', 60], ['rayas', 'Marinera', 120], ['traje', 'Traje', 250]];
-const PANTS = [['#284b8f', 'Vaquero', 0], ['#3a1238', 'Negro', 30], ['#d8b48a', 'Beige', 45], ['#c23a6b', 'Frambuesa', 60]];
-const HATS = [['', 'Sin nada', 0], ['gorra', 'Gorra', 80], ['cordobes', 'Cordobés', 180], ['corona', 'Corona', 900]];
-const EXTRA = [['', 'Sin nada', 0], ['gafas', 'Gafas de sol', 90], ['mochila', 'Mochila', 110]];
 const CARS = [['', 'A pie', 0], ['patinete', 'Patinete', 300], ['utilitario', 'Utilitario', 700], ['suv', 'Todoterreno', 1400], ['deportivo', 'Deportivo', 2600]];
-const SHOP = { Aspecto: null, Camisetas: ['shirt', SHIRTS], Pantalones: ['pants', PANTS], Cabeza: ['hat', HATS], Extras: ['extra', EXTRA], Vehículos: ['car', CARS] };
-const LOOK0 = { body: 0, skin: 1, hair: 0, style: 0, shirt: '#f2553d', pants: '#284b8f', hat: '', extra: '' };
+// Pestaña: [clave en el aspecto, prendas, clave del color, encuadre de la miniatura]
+const SHOP = { Conjuntos: 0, Arriba: ['top', TOPS, 'topC', 'torso'], Chaquetas: ['over', OVERS, 'overC', 'torso'], Abajo: ['low', LOWS, 'lowC', 'piernas'], Calzado: ['shoe', SHOES, 'shoeC', 'pies'], 'Pelo y cara': 0, Cabeza: ['hat', HATS, '', 'cara'], Complementos: ['extra', EXTRAS, '', 'busto'], Vehículos: 0 };
+const wear = (name, o) => ({ ...LOOK0, over: '', hat: '', extra: '', ...OUTFITS.find(q => q[0] === name)[2], ...o });
 
-// Avatares para elegir al entrar: 4 hombres y 4 mujeres
-const PRESETS = [['Hombre 1', { body: 0, skin: 1, hair: 0, style: 0, shirt: '#f2553d', pants: '#284b8f' }], ['Hombre 2', { body: 2, skin: 0, hair: 2, style: 0, shirt: '#2f8f63', pants: '#3a1238' }], ['Hombre 3', { body: 0, skin: 3, hair: 0, style: 3, shirt: '#ffd23f', pants: '#284b8f' }], ['Hombre 4', { body: 2, skin: 2, hair: 0, style: 0, shirt: '#0f8fb3', pants: '#d8b48a' }],
-  ['Mujer 1', { body: 1, skin: 1, hair: 1, style: 1, shirt: '#0f8fb3', pants: '#284b8f' }], ['Mujer 2', { body: 1, skin: 0, hair: 3, style: 2, shirt: '#f2553d', pants: '#3a1238' }], ['Mujer 3', { body: 1, skin: 4, hair: 0, style: 3, shirt: '#ffd23f', pants: '#c23a6b' }], ['Mujer 4', { body: 1, skin: 2, hair: 0, style: 1, shirt: '#2f8f63', pants: '#d8b48a' }]].map(([n, l]) => [n, { ...LOOK0, ...l }]);
+// Avatares para elegir al entrar: 8 hombres y 8 mujeres
+const PRESETS = [['De diario', 0, 1, 0, 0, 0], ['Leñador', 2, 0, 2, 0, 0], ['Universitario', 0, 3, 0, 3, 1], ['Chándal de barrio', 0, 1, 1, 8, 1], ['Pijo', 0, 0, 1, 4, 3], ['Rockero', 2, 2, 0, 4, 2], ['Satén burdeos', 0, 4, 0, 5, 3], ['Traje gris', 2, 1, 1, 0, 1],
+  ['Top y cargo', 1, 1, 1, 1, 3], ['Marinero', 1, 0, 2, 2, 0], ['Club de tenis', 1, 0, 3, 6, 1], ['Plumas y gorro', 1, 3, 0, 9, 0], ['Cereza y cuero', 1, 2, 0, 7, 3], ['Bombacho cereza', 1, 4, 0, 3, 1], ['Noche esmeralda', 1, 1, 6, 1, 1], ['Entrevista', 1, 2, 1, 2, 2]].map(([n, body, skin, hair, style, face]) => [n, wear(n, { body, skin, hair, style, face })]);
 
 // ---------- Partida guardada en este navegador ----------
 const KEY = 'real-live:v1';
@@ -31,6 +28,11 @@ let S = { name: '', look: { ...LOOK0 }, owned: [], coins: 150, car: '', riding: 
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 if (S.home?.name === 'Tu ubicación') S.home = S.pos = null;   // versiones anteriores guardaban el punto exacto del GPS
 if (!Array.isArray(S.blocked)) S.blocked = [];
+if (!Array.isArray(S.owned)) S.owned = [];
+if (!S.look?.top) { // partidas anteriores al armario nuevo: se conserva lo comprado
+  if (S.pre > 3) S.pre += 4; if (S.owned.includes('shirt:traje')) S.owned.push('top:corbata', 'over:blazer', 'low:vestir'); S.owned = S.owned.filter(k => !/^(shirt|pants):/.test(k));
+}
+S.look = cleanLook(S.look);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -139,7 +141,7 @@ class Actor {
   }
   place(ox, oy, show) {
     if (this.kind === 'bot' && view.z < 14.5) show = false;
-    const d = Math.hypot(this.x - ox, this.y - oy), q = show && (this.kind !== 'bot' || d < 95) && proj(this.x - ox, this.y - oy, SCALE * (this.big ? 1.25 : 1.72));
+    const d = Math.hypot(this.x - ox, this.y - oy), q = show && (this.kind !== 'bot' || d < 95) && proj(this.x - ox, this.y - oy, SCALE * (this.big ? 1.25 : 1.9));
     this.tag.hidden = !q; if (q) { this.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; this.tag.style.zIndex = 500 - (d | 0); }
   }
   remove() { world.remove(this.g); this.tag.remove(); }
@@ -158,7 +160,9 @@ const layer3d = {
   render(gl, a) {
     m4.fromArray(a.defaultProjectionData.mainMatrix);
     ml.makeTranslation(H.x + P.x * unit, H.y - P.y * unit, 0).scale(new T.Vector3(unit, -unit, unit));
-    viewM = cam.projectionMatrix.copy(m4.multiply(ml)).clone();
+    viewM = m4.multiply(ml).clone();
+    v4.set(0, 0, 1, 0).applyMatrix4(ml.copy(viewM).invert());   // sitio real de la cámara, para que los brillos de la ropa salgan bien
+    if (v4.w) cam.position.set(v4.x / v4.w, v4.y / v4.w, v4.z / v4.w); cam.updateMatrixWorld(); cam.projectionMatrix.copy(viewM).multiply(ml.makeTranslation(cam.position.x, cam.position.y, cam.position.z));
     if (mode === 'over') return;
     gl3.resetState(); gl3.render(scene, cam);
   }
@@ -190,9 +194,9 @@ function readStreets() {
 }
 const at = (l, d) => { for (let i = 1; i < l.p.length; i++) { const dx = l.p[i][0] - l.p[i - 1][0], dy = l.p[i][1] - l.p[i - 1][1], s = Math.hypot(dx, dy); if (d <= s || i === l.p.length - 1) { const k = s ? clamp(d / s, 0, 1) : 0; return [l.p[i - 1][0] + dx * k, l.p[i - 1][1] + dy * k, Math.atan2(dx, dy) * 57.2958]; } d -= s; } };
 // ---------- Vecinos simulados ----------
-const BOTS = [['Lucía', 0, 2, 1, '#ffd23f', '', 'gafas'], ['Iker', 1, 0, 0, '#2f8f63', 'gorra', ''], ['Amina', 3, 0, 3, 'rayas', '', 'mochila'], ['Pau', 0, 1, 0, '#0f8fb3', '', ''], ['Carmen', 2, 0, 2, '#c23a6b', '', ''], ['Yago', 1, 4, 0, 'traje', 'cordobes', ''], ['Noa', 4, 0, 3, '#f2553d', '', 'gafas'], ['Leo', 2, 3, 1, 'rayas', 'gorra', 'mochila']];
+const BOTS = [['Lucía', 'Cereza y cuero', 1, 0, 2, 1], ['Iker', 'Universitario', 0, 1, 0, 0], ['Amina', 'Bombacho cereza', 1, 3, 0, 3], ['Pau', 'Leñador', 2, 0, 1, 0], ['Carmen', 'Club de tenis', 1, 2, 0, 6], ['Yago', 'Traje gris', 0, 1, 1, 4], ['Noa', 'De monte por la ciudad', 1, 4, 0, 9], ['Leo', 'Chándal de barrio', 0, 2, 3, 8]];
 let bots = [];
-const makeBots = () => { bots = BOTS.map(([n, skin, hair, style, shirt, hat, extra], i) => { const b = new Actor(n, { skin, hair, style, shirt, pants: PANTS[i % 4][0], hat, extra }, 'bot'); b.id = 'bot-' + n; b.sp = 7 + i % 3 * 2; b.x = b.y = 1e6; return b; }); };
+const makeBots = () => { bots = BOTS.map(([n, fit, body, skin, hair, style], i) => { const b = new Actor(n, wear(fit, { body, skin, hair, style, face: i % 4 }), 'bot'); b.id = 'bot-' + n; b.sp = 7 + i % 3 * 2; b.x = b.y = 1e6; return b; }); };
 function botTick(b, dt, i) {
   const d = Math.hypot(b.x - P.x, b.y - P.y);
   if (d > 650 && lines.length) { const near = i < 4 ? 170 : 420, ok = lines.filter(l => { const e = Math.hypot(l.p[0][0] - P.x, l.p[0][1] - P.y); return e < near && e > 30; }), pool = ok.length ? ok : lines; b.l = pool[Math.random() * pool.length | 0]; b.d = Math.random() * b.l.len; b.dir = Math.random() < .5 ? 1 : -1; }
@@ -218,7 +222,6 @@ function botAnswer(b, t) {
 // ---------- Otros jugadores conectados ----------
 let net = null, peers = new Map(), netT = 0, zoneT = 0; const friends = new Map();   // friends: id -> 'pedido', 'recibido' o 'si'
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', num = v => Number.isFinite(v) ? v : 0;
-const cleanLook = l => { l = l && typeof l === 'object' ? l : {}; const f = (v, set) => set.some(q => q[0] === v) ? v : set[0][0]; return { body: clamp(num(l.body) | 0, 0, 2), skin: num(l.skin) | 0, hair: num(l.hair) | 0, style: num(l.style) | 0, shirt: f(l.shirt, SHIRTS), pants: f(l.pants, PANTS), hat: f(l.hat, HATS), extra: f(l.extra, EXTRA) }; };
 const placeId = () => home.pack || home.cid || `z-${Math.round(home.lng * 10) + 2000}-${Math.round(home.lat * 10)}`;
 function connect() {
   const old = net; if (old) { for (const a of peers.values()) a.remove(); peers.clear(); friends.clear(); zoneT = 0; return netText(); }
@@ -335,18 +338,32 @@ function drawMissions() {
 const metres = d => d < 1000 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
 
 // ---------- Tienda ----------
-let stab = 'Aspecto';
+let stab = 'Conjuntos', mirrorA = -.35;
+// Retratos: un solo dibujante para las miniaturas y los avatares de entrada, de uno en uno para no parar el juego
+const FRAME = { todo: [.84, 4.75], torso: [.68, 2.7], piernas: [.36, 2.6], pies: [.14, 1.7], cara: [1.28, 2.9], busto: [1, 3.7] }, shots = new Map(), queue = []; let studio, busy = 0;
+function shoot(look, frame, ry) {
+  if (!studio) { const gl = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), sc = new T.Scene(), l = new T.DirectionalLight('#fff4dd', 2.2); gl.setSize(180, 210, false); l.position.set(2, 4, 5); sc.add(new T.HemisphereLight('#ffffff', '#9fb4c8', 2.4), l); studio = { gl, sc, cm: new T.PerspectiveCamera(24, 180 / 210, .1, 20) }; }
+  const { gl, sc, cm } = studio, [y, z] = FRAME[frame], p = person(look); p.userData.t = 1; animate(p, .001, 0); p.rotation.y = ry; cm.position.set(0, y + z * .06, z); cm.lookAt(0, y, 0); sc.add(p); gl.render(sc, cm); sc.remove(p); return gl.domElement.toDataURL();
+}
+function photo(look, frame = 'todo', ry = .22) {
+  const k = JSON.stringify(look) + frame + ry, img = new Image(); img.alt = ''; if (shots.has(k)) { img.src = shots.get(k); return img; } queue.push([k, look, frame, ry, img]); if (!busy) busy = setTimeout(develop); return img;
+}
+function develop() { const t = performance.now(); while (queue.length && performance.now() - t < 9) { const [k, look, frame, ry, img] = queue.shift(); if (!shots.has(k)) { if (shots.size > 250) shots.delete(shots.keys().next().value); shots.set(k, shoot(look, frame, ry)); } img.src = shots.get(k); } busy = queue.length ? setTimeout(develop, 16) : 0; }
+const PIECES = [['top', TOPS], ['over', OVERS], ['low', LOWS], ['shoe', SHOES], ['hat', HATS], ['extra', EXTRAS]], has = (k, id, set) => !set[id][1] || S.owned.includes(k + ':' + id);
+function pay(price, keys, name) { if (S.coins < price) { toast(`Te faltan ${price - S.coins} monedas`); return false; } S.coins -= price; for (const k of keys) if (!S.owned.includes(k)) S.owned.push(k); if (price) toast(`${name}: ya es tuyo`); return true; }
 function drawShop() {
-  $('stabs').replaceChildren(...Object.keys(SHOP).map(k => { const b = el('button', k === stab ? 'on' : '', k); b.type = 'button'; b.onclick = () => { stab = k; drawShop(); }; return b; })); $('coins2').textContent = $('coins').textContent = S.coins;
-  const it = (name, on, sub, sw, f, coin) => { const b = el('button', 'it' + (on ? ' on' : '')); b.type = 'button'; if (sw) { const i = el('i', 'sw'); i.style.background = sw; b.append(i); } b.append(el('b', '', name)); const s = el('span'); if (coin) s.append(el('i', 'coin')); s.append(sub); b.append(s); b.onclick = () => { f(); me.dress({ ...S.look }, S.riding ? S.car : ''); save(); drawShop(); }; return b; };
-  const L = S.look, out = [];
-  if (!SHOP[stab]) { SKIN.forEach((c, i) => out.push(it('Piel ' + (i + 1), L.skin === i, 'Gratis', c, () => L.skin = i))); HAIR.forEach((c, i) => out.push(it('Pelo ' + (i + 1), L.hair === i, 'Gratis', c, () => L.hair = i))); ['Corto', 'Melena', 'Moño', 'Rizado'].forEach((n, i) => out.push(it(n, L.style === i, 'Peinado', '', () => L.style = i))); }
-  else { const [k, set] = SHOP[stab], cur = k === 'car' ? (S.riding ? S.car : '') : L[k];
-    for (const [id, n, price] of set) { const key = k + ':' + id, has = !price || S.owned.includes(key), on = cur === id;
-      out.push(it(n, on, on ? 'Puesto' : has ? 'Usar' : String(price), id === 'rayas' ? 'repeating-linear-gradient(#fff 0 6px,#0f8fb3 6px 12px)' : id === 'traje' ? '#2a2348' : id[0] === '#' ? id : '', () => {
-        if (!has) { if (S.coins < price) return toast(`Te faltan ${price - S.coins} monedas`); S.coins -= price; S.owned.push(key); toast(`${n}: ya es tuyo`); }
-        if (k === 'car') { S.riding = !!id; if (id) S.car = id; rideBtn(); } else L[k] = id; }, !has)); } }
-  $('items').replaceChildren(...out);
+  queue.length = 0; $('stabs').replaceChildren(...Object.keys(SHOP).map(k => { const b = el('button', k === stab ? 'on' : '', k); b.type = 'button'; b.onclick = () => { stab = k; drawShop(); $('items').scrollTop = 0; }; return b; })); $('coins2').textContent = $('coins').textContent = S.coins;
+  const L = S.look, out = [], put = f => { if (f() === false) return; me.dress({ ...S.look }, S.riding ? S.car : ''); save(); drawShop(); };
+  const it = (name, on, sub, pic, f, coin) => { const b = el('button', 'it' + (on ? ' on' : '')); b.type = 'button'; if (pic) b.append(pic); b.append(el('b', '', name)); const s = el('span'); if (coin) s.append(el('i', 'coin')); s.append(sub); b.append(s); b.onclick = () => put(f); return b; };
+  const dots = (label, list, cur, f) => { const d = el('div', 'dots'); d.append(el('b', '', label)); list.forEach(([c, n], i) => { const b = el('button', cur === i ? 'on' : ''); b.type = 'button'; b.title = n; b.setAttribute('aria-label', `${label}: ${n}`); b.style.background = c; b.onclick = () => put(() => { f(i); }); d.append(b); }); return d; };
+  const now = photo({ ...L }, 'todo', mirrorA); now.className = 'now'; now.title = 'Toca para girarlo'; now.onclick = () => { mirrorA += Math.PI / 4; drawShop(); }; $('mirror').replaceChildren(now); $$('#stabs .on')[0]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (stab === 'Conjuntos') { let last = ''; for (const [n, kind, o] of OUTFITS) { if (kind !== last) out.push(el('h3', '', last = kind)); const full = wear(n, { body: L.body, skin: L.skin, hair: L.hair, style: L.style, face: L.face }), miss = PIECES.filter(([k, set]) => !(k === 'low' && FULL.includes(full.top)) && !has(k, full[k], set)), price = miss.reduce((a, [k, set]) => a + set[full[k]][1], 0), on = JSON.stringify(cleanLook(full)) === JSON.stringify(cleanLook(L)); out.push(it(n, on, on ? 'Puesto' : price ? String(price) : 'Usar', photo(full), () => pay(price, miss.map(([k]) => k + ':' + full[k]), n) && (S.look = cleanLook(full), true), !!price)); } }
+  else if (stab === 'Pelo y cara') { out.push(dots('Piel', SKIN.map((c, i) => [c, 'tono ' + (i + 1)]), L.skin, i => L.skin = i), dots('Color de pelo', HAIR.map((c, i) => [c, 'tono ' + (i + 1)]), L.hair, i => L.hair = i), el('h3', '', 'Peinado')); STYLES.forEach((n, i) => out.push(it(n, L.style === i, 'Gratis', photo({ ...L, style: i, hat: '' }, 'cara'), () => { L.style = i; }))); out.push(el('h3', '', 'Cara')); FACES.forEach((n, i) => out.push(it(n, L.face === i, 'Gratis', photo({ ...L, face: i }, 'cara', 0), () => { L.face = i; }))); }
+  else if (stab === 'Vehículos') { const cur = S.riding ? S.car : ''; for (const [id, n, price] of CARS) { const own = !price || S.owned.includes('car:' + id), on = cur === id; out.push(it(n, on, on ? 'Puesto' : own ? 'Usar' : String(price), null, () => { if (!own && !pay(price, ['car:' + id], n)) return false; S.riding = !!id; if (id) S.car = id; rideBtn(); }, !own)); } }
+  else { const [k, set, c, frame] = SHOP[stab], bare = k === 'low' && FULL.includes(L.top); if (bare) out.push(el('p', 'tip', 'Llevas vestido. Si eliges una prenda de abajo, se cambia por una camiseta.')); else if (c && L[k]) out.push(dots('Color', COLORS, L[c], i => L[c] = i));
+    for (const id in set) { const [n, price, tint] = set[id], own = has(k, id, set), on = !bare && L[k] === id, look = { ...L, [k]: id, ...(c ? { [c]: on ? L[c] : tint } : {}), ...(bare ? { top: 'basica', topC: 0 } : {}), ...(k === 'top' ? { over: '' } : {}) };
+      out.push(it(n, on, on ? 'Puesto' : own ? 'Usar' : String(price), photo(look, frame), () => { if (!own && !pay(price, [k + ':' + id], n)) return false; if (on) return; if (bare) { L.top = 'basica'; L.topC = 0; } L[k] = id; if (c) L[c] = tint; }, !own)); } }
+  const y = $('items').scrollTop; $('items').replaceChildren(...out); $('items').scrollTop = y;
 }
 const rideBtn = () => { $('ride').hidden = !S.car; $('ride').lastElementChild.textContent = S.riding ? 'Bajar' : 'Conducir'; };
 $('ride').onclick = () => { S.riding = !S.riding; me.dress({ ...S.look }, S.riding ? S.car : ''); rideBtn(); save(); };
@@ -452,7 +469,7 @@ function step(dt, now) {
     const h = innerHeight, wideS = innerWidth >= 900, sheet = open && !wideS ? $(open)?.offsetHeight || 0 : 0, close = open === 'shop' || mode === 'start';
     pad.t += ((sheet ? (h - sheet) * .72 : h * .1) - pad.t) * .16; pad.b += (sheet - pad.b) * .16;
     const z = close ? 19 : CFG.zoom - (S.riding ? .35 : 0) + view.dz, tp = close ? 52 : view.p; view.z = view.z == null ? map.getZoom() : view.z + (z - view.z) * Math.min(1, dt * 5); view.pp = (view.pp ?? CFG.tilt) + (tp - (view.pp ?? CFG.tilt)) * Math.min(1, dt * 5);
-    { const px = (close ? (mode === 'start' ? 58 : 96) : CFG.size * 2 ** Math.max(0, view.z - CFG.zoom)); SCALE = px * 40075016 * Math.cos(H.lat / 57.2958) / 512 / 2 ** view.z / 1.5; }
+    { const px = (close ? (mode === 'start' ? 58 : 96) : CFG.size * 2 ** Math.max(0, view.z - CFG.zoom)); SCALE = px * 40075016 * Math.cos(H.lat / 57.2958) / 512 / 2 ** view.z / 1.65; }
     { const k = close ? 0 : clamp((view.z - CFG.zoom) / 1.5, 0, 1); view.e = SCALE * .75 * k * k * (3 - 2 * k); }   // de cerca se mira al cuerpo, no a los pies
     map.jumpTo({ center: toLL(P.x, P.y), elevation: view.e, zoom: view.z, bearing: view.b, pitch: view.pp, padding: { top: pad.t, bottom: Math.min(pad.b, h * .8), left: wideS && open ? 460 : 0, right: 0 } });
     me.place(P.x, P.y, play && open !== 'shop'); for (const a of [...bots, ...peers.values()]) a.place(P.x, P.y, play && open !== 'shop');
@@ -552,13 +569,11 @@ async function useGps() {
 }
 $('gps').onclick = useGps; $('micb').onclick = async () => { perm('micb', 'wait'); perm('micb', await askMic() ? 'ok' : 'no'); };
 for (const [id, name] of [['gps', 'geolocation'], ['micb', 'microphone']]) navigator.permissions?.query({ name }).then(p => { if (p.state === 'granted') perm(id, 'ok'); if (p.state === 'denied') perm(id, 'no'); }).catch(() => {});
-function drawPresets() { // retratos de los avatares, dibujados una sola vez
-  const W = 150, H2 = 190, rr = new T.WebGLRenderer({ antialias: true, alpha: true }); rr.setSize(W, H2, false); const sc = new T.Scene(), cm = new T.PerspectiveCamera(24, W / H2, .1, 20); cm.position.set(.45, 1.15, 4.6); cm.lookAt(0, .74, 0);
-  sc.add(new T.HemisphereLight('#ffffff', '#9fb4c8', 2.6)); const l = new T.DirectionalLight('#fff4dd', 2.2); l.position.set(2, 4, 5); sc.add(l);
+function drawPresets() {
   PRESETS.forEach(([n, look], i) => {
-    const p = person(look); animate(p, .001, 0); sc.add(p); rr.render(sc, cm); const img = new Image(); img.src = rr.domElement.toDataURL(); img.alt = ''; sc.remove(p);
-    const b = el('button', S.pre === i ? 'on' : ''); b.type = 'button'; b.setAttribute('aria-label', n); b.append(img); b.onclick = () => { S.pre = i; S.look = { ...look }; for (const k of ['shirt', 'pants']) if (!S.owned.includes(k + ':' + look[k])) S.owned.push(k + ':' + look[k]); save(); me.dress({ ...S.look }, ''); $$('.pre button').forEach(q => q.classList.toggle('on', q === b)); }; $(look.body === 1 ? 'women' : 'men').append(b);
-  }); rr.dispose(); rr.forceContextLoss();
+    const b = el('button', S.pre === i ? 'on' : ''); b.type = 'button'; b.setAttribute('aria-label', (look.body === 1 ? 'Mujer: ' : 'Hombre: ') + n); b.append(photo(look));
+    b.onclick = () => { S.pre = i; S.look = { ...look }; for (const [k, set] of PIECES) if (!has(k, look[k], set)) S.owned.push(k + ':' + look[k]); save(); me.dress({ ...S.look }, ''); $$('.pre button').forEach(q => q.classList.toggle('on', q === b)); }; $(look.body === 1 ? 'women' : 'men').append(b);
+  });
 }
 drawPresets();
 async function livePois() { // en vivo, los lugares salen del propio mapa cargado

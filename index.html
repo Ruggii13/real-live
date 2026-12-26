@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Real Live es el prototipo jugable de un juego móvil en tercera persona sobre el mapa real de ciudades españolas, al estilo de Pokémon GO. Un avatar pequeño se mueve con joystick por las calles reales de un mapa oscuro, con un límite de 5 km. Incluye misiones diarias, monedas, tienda de ropa y coches, vecinos simulados, y chat y voz con otros jugadores conectados.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body class="intro">
 <div id="map" aria-label="Mapa de la ciudad en 3D"></div>
@@ -54,7 +54,7 @@
 
 <section id="missions" class="sheet"><header><h2>Misiones de hoy</h2><button class="x" type="button">Cerrar</button></header><div id="streak"></div><div id="mlist"></div><p class="note">Misiones de ejemplo: cambian cada día a medianoche.</p></section>
 
-<section id="shop" class="sheet"><header><h2>Tienda</h2><span class="purse"><i class="coin"></i><b id="coins2"></b></span><button class="x" type="button">Cerrar</button></header><nav id="stabs"></nav><div id="items"></div></section>
+<section id="shop" class="sheet"><header><h2>Tienda</h2><span class="purse"><i class="coin"></i><b id="coins2"></b></span><button class="x" type="button">Cerrar</button></header><div id="mirror"></div><nav id="stabs"></nav><div id="items"></div></section>
 
 <section id="chat" class="sheet"><header><h2 id="chatwho">Chat cercano</h2><button class="x" type="button">Cerrar</button></header><div id="log" aria-live="polite"></div>
   <div id="emotes"><button type="button" data-e="wave">Saludar</button><button type="button" data-e="dance">Bailar</button><button type="button" data-e="jump">Saltar</button><button type="button" id="mute" hidden>Bloquear</button></div>
@@ -74,6 +74,6 @@
 <div id="ovbar"><b>Tu zona de juego</b><button type="button" id="ovclose" class="main">Volver a la calle</button></div>
 <div id="attr">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://openmaptiles.org/">OpenMapTiles</a></div>
 <script src="lib/maplibre-gl.js"></script>
-<script type="module" src="game.js?v=8"></script>
+<script type="module" src="game.js?v=9"></script>
 </body>
 </html>

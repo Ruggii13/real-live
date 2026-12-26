@@ -3,7 +3,7 @@
 Juego en tercera persona sobre el mapa real. Es una web estática: no hay que compilar nada.
 
 - Probar en local: `python3 -m http.server` en esta carpeta y abrir http://localhost:8000
-- `index.html`, `style.css`: pantallas. `game.js`: mapa, movimiento, misiones, tienda, chat y voz. `avatars.js`: personajes y coches 3D. `streets.js`: red de calles y obstáculos (edificios y agua). A pie se anda por cualquier espacio abierto; los coches van por la calzada.
+- `index.html`, `style.css`: pantallas. `game.js`: mapa, movimiento, misiones, tienda, chat y voz. `doll.js`: muñeco, armario (prendas, precios, colores y conjuntos) y movimientos. `avatars.js`: coches y objetos 3D. `streets.js`: red de calles y obstáculos (edificios y agua). A pie se anda por cualquier espacio abierto; los coches van por la calzada.
 - El equilibrio (velocidades, precios, distancias) está al principio de `game.js`.
 
 ## Mapa
