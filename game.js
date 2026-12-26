@@ -1,7 +1,7 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR, COLORS, TOPS, OVERS, LOWS, SHOES, HATS, EXTRAS, STYLES, FACES, OUTFITS, FULL, LOOK0, cleanLook } from './avatars.js?v=9';
-import { Streets, ROADW, nearestTown } from './streets.js?v=9';
-import { Net } from './net.js?v=9';
-import { Venue, itemOf } from './venue.js?v=9';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR, COLORS, TOPS, OVERS, LOWS, SHOES, HATS, EXTRAS, STYLES, FACES, OUTFITS, FULL, LOOK0, GESTURES, cleanLook } from './avatars.js?v=10';
+import { Streets, ROADW, nearestTown } from './streets.js?v=10';
+import { Net } from './net.js?v=10';
+import { Venue, itemOf } from './venue.js?v=10';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -11,7 +11,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turn = (a, b) => ((b - a
 const json = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 // ---------- Ajustes del juego: aquí se cambia el equilibrio ----------
-const CFG = { walk: 20, near: 32, hear: 300, coin: 5, coinReach: 11, visitReach: 60, enter: 40, size: 25, zoom: 17.4, tilt: 38, speeds: { patinete: 32, utilitario: 44, suv: 48, deportivo: 62 } };   // size: alto del avatar en píxeles
+const CFG = { walk: 20, near: 32, hear: 300, coin: 5, coinReach: 11, visitReach: 60, enter: 40, size: 21, zoom: 17.4, car: .28, tilt: 38, speeds: { patinete: 32, utilitario: 44, suv: 48, deportivo: 62 } };   // size: alto del avatar en píxeles
 const LIVE_TILES = 'https://tiles.openfreemap.org/planet';   // mapa de toda España, gratuito y sin clave
 const CARS = [['', 'A pie', 0], ['patinete', 'Patinete', 300], ['utilitario', 'Utilitario', 700], ['suv', 'Todoterreno', 1400], ['deportivo', 'Deportivo', 2600]];
 // Pestaña: [clave en el aspecto, prendas, clave del color, encuadre de la miniatura]
@@ -128,20 +128,20 @@ class Actor {
     this.p = person(look); this.g.add(shadow(car && car !== 'patinete' ? 1.7 : .5), this.p); this.c = vehicle(car);
     if (this.c) { this.g.add(this.c); const u = this.c.userData; this.p.visible = u.open; this.p.position.y = u.seat; this.big = !u.open; } else this.big = false;
   }
-  say(t) { this.said.textContent = t; this.said.hidden = false; clearTimeout(this.st); this.st = setTimeout(() => this.said.hidden = true, 6500); }
+  say(t, s = 6.5) { this.said.textContent = t; this.said.hidden = false; clearTimeout(this.st); this.st = setTimeout(() => this.said.hidden = true, s * 1000); }
   tick(dt, ox, oy) {
     const far = Math.hypot(this.x - ox, this.y - oy) > 900; this.g.visible = !far;
     this.g.position.set(this.x - ox, 0, -(this.y - oy)); this.g.rotation.y = Math.PI - this.h * Math.PI / 180;
     if (this !== me && mode === 'play' && view.z < 14.5) this.g.visible = false;   // desde muy lejos solo se ve tu avatar
     if (this.l) this.g.visible = false;   // está dentro de un local
-    if (far) return; this.g.scale.setScalar(SCALE * (this.big ? .62 : 1));
+    if (far) return; this.g.scale.setScalar(SCALE * (this.big ? CFG.car : this.c ? .92 : 1));
     if (this.emote && performance.now() > this.until) this.emote = '';
-    animate(this.p, dt, this.c ? 0 : this.v / 4, this.emote, this.c?.userData.open);
+    animate(this.p, dt, this.c ? 0 : this.v / 4, this.emote || (this.phone && !this.c ? 'movil' : ''), this.c?.userData.open);
     if (this.c) for (const w of this.c.userData.wheels) w.rotation.x += this.v * dt * .4;
   }
   place(ox, oy, show) {
     if (this.kind === 'bot' && view.z < 14.5) show = false;
-    const d = Math.hypot(this.x - ox, this.y - oy), q = show && (this.kind !== 'bot' || d < 95) && proj(this.x - ox, this.y - oy, SCALE * (this.big ? 1.25 : 1.9));
+    const d = Math.hypot(this.x - ox, this.y - oy), q = show && (this.kind !== 'bot' || d < 95) && proj(this.x - ox, this.y - oy, SCALE * (this.big ? .72 : 1.9));
     this.tag.hidden = !q; if (q) { this.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; this.tag.style.zIndex = 500 - (d | 0); }
   }
   remove() { world.remove(this.g); this.tag.remove(); }
@@ -232,7 +232,9 @@ function connect() {
       let a = known(id); if (!a && peers.size >= 60) return; const look = cleanLook(d.look), car = CARS.some(c => c[0] === d.car) ? d.car : '', [x, y] = toM(d.lng, d.lat);
       if (!a) { a = new Actor('Jugador', look, 'peer'); a.id = id; a.x = x; a.y = y; peers.set(id, a); toast(`${str(d.n, 16) || 'Alguien'} está en tu zona`); netText(); }
       a.seen = a.at = performance.now(); a.tx = x; a.ty = y; a.th = num(d.h); a.v = clamp(num(d.v), 0, 70); const n = str(d.n, 16) || 'Jugador'; a.name = n;
-      if (d.e && d.et !== a.et) { a.et = d.et; a.emote = ['wave', 'dance', 'jump'].includes(d.e) ? d.e : ''; a.until = performance.now() + 4000; inside?.v.emote(id, a.emote); }
+      if (d.e && d.et !== a.et) { a.et = d.et; a.emote = typeof d.e === 'string' && Object.hasOwn(GESTURES, d.e) ? d.e : ''; const G = GESTURES[a.emote]; a.until = performance.now() + (G ? G[3] * 1000 : 0); inside?.v.emote(id, a.emote, G?.[3]);
+        if (G && dist(a) < 120) { if (G[4]) a.say(G[4], G[3]); sfx(a.emote, dist(a)); if (d.g === net.id && !slow(a, 'gesT', 6000)) toast(`${a.name} te dedica: ${G[0]} ${G[1]}`); } }
+      a.phone = !!d.m;
       a.l = str(d.l, 12); a.s = clamp(num(d.s) | 0, 0, 99); const o = str(d.o, 12) + num(d.on); if (o !== a.ok) { a.ok = o; a.o = itemOf(str(d.o, 12)) || null; a.fresh = true; } if (a.l !== a.was || n !== a.shown) { a.was = a.l; a.shown = n; a.label(); }
       if (a.key !== JSON.stringify(look) + car) a.dress(look, car);
     },
@@ -253,7 +255,7 @@ function connect() {
 function agreed(a) { toast(`Ya puedes hablar con ${a.name}`); logMsg('', `${a.name} y tú ya podéis hablar.`, 'sys'); progress('greet', 1, a.id); askUi(); chatUi(); }
 function ask(a) { const f = friends.get(a.id); if (f === 'recibido') { friends.set(a.id, 'si'); net?.to(a.id, 'h', { k: 'yes' }); return agreed(a); } if (f === 'si') return; friends.set(a.id, 'pedido'); net?.to(a.id, 'h', { k: 'ask' }); chatUi(); }
 function refuse(a) { friends.delete(a.id); net?.to(a.id, 'h', { k: 'no' }); askUi(); chatUi(); }
-function block(a) { friends.delete(a.id); net?.to(a.id, 'h', { k: 'block' }); S.blocked = [...new Set([...S.blocked, a.id])].slice(-500); save(); net?.blocked.add(a.id); a.remove(); peers.delete(a.id); if (talk === a) { talk = null; show(''); } askUi(); netText(); toast(`Has bloqueado a ${a.name}. Ya no os veis ni podéis hablar.`); }
+function block(a) { friends.delete(a.id); net?.to(a.id, 'h', { k: 'block' }); S.blocked = [...new Set([...S.blocked, a.id])].slice(-500); save(); net?.blocked.add(a.id); a.remove(); peers.delete(a.id); if (talk === a) { talk = null; show(''); } askUi(); netText(); toast(`Has bloqueado a ${a.name}. Ya no os veis ni podéis hablar.`); select(null); }
 function askUi() { const a = [...peers.values()].find(q => friends.get(q.id) === 'recibido'); $('ask').hidden = !a; if (!a) return; $('asktxt').textContent = `${a.name} quiere hablar contigo`; $('askyes').onclick = () => { ask(a); if (open !== 'chat') chat(a); }; $('askno').onclick = () => refuse(a); $('askblock').onclick = () => block(a); }
 const mates = () => [...peers.values()].filter(a => friends.get(a.id) === 'si' && dist(a) < CFG.hear);
 const dist = a => inside && a.l === inside.q.key ? 8 : Math.hypot(a.x - P.x, a.y - P.y);
@@ -276,7 +278,7 @@ setInterval(() => { if (document.hidden && net && mode !== 'start') { P.v = 0; n
 addEventListener('pagehide', () => net?.cast({ x: 1 }));
 const placeLink = () => { const q = toLL(P.x, P.y); return `${location.origin}${location.pathname}?ir=${q.lng.toFixed(3)},${q.lat.toFixed(3)}`; };
 $('invite').onclick = async () => { const url = placeLink(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: 'Real Live', text: 'Te espero en Real Live', url }); await navigator.clipboard.writeText(url); toast('Enlace copiado. Quien lo abra aparecerá a tu lado.'); } catch (e) { if (e?.name !== 'AbortError') prompt('Copia este enlace:', url); } };
-function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0, ...(inside ? { l: inside.q.key, s: inside.me.seat, o: inside.o, on: inside.on } : {}) }); }
+function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0, ...(P.emote && P.to ? { g: P.to } : {}), ...(me.phone ? { m: 1 } : {}), ...(inside ? { l: inside.q.key, s: inside.me.seat, o: inside.o, on: inside.on } : {}) }); }
 
 // ---------- Voz de proximidad: pulsar y mantener ----------
 let ac, mic, micOn = false, talking = false, out = [];
@@ -293,7 +295,8 @@ async function voiceOn(quiet) {
   n.onaudioprocess = e => { if (!talking) return; for (const v of e.inputBuffer.getChannelData(0)) { acc += v; k++; if (++ph >= step) { ph -= step; out.push(mu(acc / k)); acc = k = 0; } } while (out.length >= 2400) sendVoice(out.splice(0, 2400)); };
   src.connect(n); n.connect(ac.destination); $('voice').classList.add('on'); $('voice').lastElementChild.textContent = 'Hablar'; if (!quiet) toast('Voz activada. Mantén pulsado para hablar con quien te haya aceptado.');
 }
-const sendVoice = a => { const s = btoa(String.fromCharCode(...a)); for (const m of mates()) net?.to(m.id, 'v', { a: s }); };
+let voiceTo = null;   // null: todos los que te han aceptado
+const sendVoice = a => { const s = btoa(String.fromCharCode(...a)); for (const m of mates()) if (!voiceTo || m === voiceTo) net?.to(m.id, 'v', { a: s }); };
 function talkOff() { if (!talking) return; talking = false; mic.getAudioTracks().forEach(t => t.enabled = false); $('voice').classList.remove('live'); if (out.length) sendVoice(out.splice(0)); }
 function hear(a, s) {
   const d = dist(a); if (!ac || d > CFG.hear) return; let raw; try { raw = atob(s); } catch { return; } if (!raw.length) return;
@@ -301,8 +304,16 @@ function hear(a, s) {
   const n = ac.createBufferSource(), g = ac.createGain(); g.gain.value = clamp(1.15 - d / CFG.hear, .08, 1); n.buffer = b; n.connect(g).connect(ac.destination);
   a.play = Math.max(ac.currentTime + .12, a.play || 0); n.start(a.play); a.play += b.duration; a.lab.textContent = a.name + ' · hablando'; clearTimeout(a.vt); a.vt = setTimeout(() => a.label(), 900);
 }
-$('voice').onpointerdown = e => { if (!micOn) return; e.preventDefault(); if (!mates().length) return toast('No tienes a nadie con quien hablar a menos de 300 m. Acércate a un jugador y pídele hablar.'); talking = true; mic.getAudioTracks().forEach(t => t.enabled = true); $('voice').classList.add('live'); };
-$('voice').onclick = () => { if (!micOn) voiceOn(); }; addEventListener('pointerup', talkOff); addEventListener('pointercancel', talkOff);
+const talkOn = to => { if (!micOn) { voiceOn(); return false; } voiceTo = to; talking = true; mic.getAudioTracks().forEach(t => t.enabled = true); return true; };
+$('voice').onpointerdown = e => { e.preventDefault(); if (talkOn(null)) $('voice').classList.add('live'); };
+$('voice').oncontextmenu = e => e.preventDefault(); addEventListener('pointerup', talkOff); addEventListener('pointercancel', talkOff);
+function sfx(id, d = 0) { // sonidos cortos hechos aquí mismo, sin archivos
+  if (!ac || d > 120) return; const v = .22 * (1 - d / 130), t0 = ac.currentTime, tone = (type, at, len, f, k = 1) => { const o = ac.createOscillator(), n = ac.createGain(); o.type = type; f.forEach(([x, hz], i) => i ? o.frequency.exponentialRampToValueAtTime(hz, t0 + at + x) : o.frequency.setValueAtTime(hz, t0 + at)); n.gain.setValueAtTime(.0001, t0 + at); n.gain.exponentialRampToValueAtTime(v * k, t0 + at + .02); n.gain.exponentialRampToValueAtTime(.0001, t0 + at + len); o.connect(n).connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + len + .05); };
+  if (id === 'silbido') { tone('sine', .3, .32, [[0, 1300], [.28, 2500]], .6); tone('sine', .68, .6, [[0, 2500], [.2, 1500], [.55, 1100]], .6); }
+  if (id === 'boom') { tone('sine', .72, .7, [[0, 170], [.6, 32]], 2.2); tone('square', .72, .09, [[0, 420], [.08, 60]], .7); }
+  if (id === 'aplauso') for (let i = 0; i < 8; i++) tone('triangle', i * .185 + .1, .05, [[0, 1500], [.04, 500]], .7);
+  if (id === 'siu') tone('triangle', .85, .9, [[0, 260], [.15, 520], [.8, 330]], .8);
+}
 
 // ---------- Misiones diarias ----------
 let pois = [];
@@ -371,7 +382,7 @@ $('ride').onclick = () => { S.riding = !S.riding; me.dress({ ...S.look }, S.ridi
 // ---------- Paneles ----------
 let open = '', mode = 'start', talk = null, tt;
 const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 3200); };
-function show(id) { open = id; $$('.sheet').forEach(s => s.classList.toggle('open', s.id === id)); document.body.classList.toggle('busy', !!id && id !== 'start'); document.body.classList.toggle('intro', id === 'start'); if (id === 'missions') drawMissions(); if (id === 'shop') drawShop(); if (id === 'settings') drawSettings(); if (id === 'people') { drawPeople(); } if (!id) talk = null; }
+function show(id) { open = id; if (id) { select(null); phone(false); } $$('.sheet').forEach(s => s.classList.toggle('open', s.id === id)); document.body.classList.toggle('busy', !!id && id !== 'start'); document.body.classList.toggle('intro', id === 'start'); if (id === 'missions') drawMissions(); if (id === 'shop') drawShop(); if (id === 'settings') drawSettings(); if (id === 'people') { drawPeople(); } if (!id) talk = null; }
 $$('.x').forEach(b => b.onclick = () => show(''));
 $$('[data-open]').forEach(b => b.onclick = () => b.dataset.open === 'overview' ? overview(true) : show(b.dataset.open));
 $('wallet').onclick = () => show('shop'); $('quest').onclick = () => show('missions');
@@ -381,17 +392,51 @@ function drawSettings() { $('radius').value = S.radius; $('rtxt').textContent = 
 $('radius').oninput = e => { S.radius = +e.target.value; $('rtxt').textContent = String(S.radius).replace('.', ',') + ' km'; const d = Math.hypot(P.x, P.y), R = S.radius * 1000 - 5; if (d > R) { P.x *= R / d; P.y *= R / d; gridAt = null; } zone(); save(); };
 $('change').onclick = () => { mode = 'start'; pickMap(true); show('start'); };
 
-function emote(e) { P.emote = me.emote = e; P.until = me.until = performance.now() + 4000; inside?.v.emote('me', e); const n = [...bots, ...peers.values()].filter(a => dist(a) < CFG.near * 1.6); if (e === 'dance' && n.length) progress('dance', 1); if (e !== 'jump') for (const b of n) if (b.kind === 'bot') setTimeout(() => { b.emote = e; b.until = performance.now() + 3200; }, 500); }
-$$('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
+function emote(e, to) {
+  const G = GESTURES[e]; if (!G) return; if (S.riding) { S.riding = false; me.dress({ ...S.look }, ''); rideBtn(); }   // para hacer gestos hay que bajarse
+  if (to && !inside) P.h = Math.atan2(to.x - P.x, to.y - P.y) * 57.2958; P.to = to?.kind === 'peer' ? to.id : ''; P.emote = me.emote = e; P.until = me.until = performance.now() + G[3] * 1000; inside?.v.emote('me', e, G[3]); if (G[4]) me.say(G[4], G[3]); sfx(e); netT = 0;
+  const n = [...bots, ...peers.values()].filter(a => dist(a) < CFG.near * 1.6); if (G[2] === 'baile' && n.length) progress('dance', 1); if (e !== 'jump') for (const b of n) if (b.kind === 'bot') setTimeout(() => { b.emote = e; b.until = performance.now() + G[3] * 1000; }, 500);
+}
+// ---------- Menú de una persona: se abre a la izquierda al tocarla ----------
+let sel = null, selPage = '';
+function select(a, page = '') { sel?.tag.classList.remove('sel'); sel = a; selPage = a === me ? 'gestos' : page; a?.tag.classList.add('sel'); drawSel(); }
+function drawSel() {
+  $('pm').hidden = !sel; if (!sel) return; const a = sel, f = friends.get(a.id), real = a.kind === 'peer', out = [], row = (icon, t, f, c = '') => { const b = el('button', c); b.type = 'button'; b.append(el('i', '', icon), el('span', '', t)); b.onclick = f; out.push(b); return b; };
+  $('pmname').textContent = a === me ? 'Tus gestos' : a.name; $('pmback').hidden = !selPage || a === me; $('pmlist').className = selPage;
+  if (selPage) for (const [kind, title] of [['gesto', 'Gestos'], ['baile', 'Bailes']]) { out.push(el('h3', '', title)); for (const id in GESTURES) if (GESTURES[id][2] === kind) row(GESTURES[id][1], GESTURES[id][0], () => emote(id, a === me ? null : a)); }
+  else {
+    row('💬', 'Chat', () => { select(null); chat(a); });
+    const b = row('🎙️', !real ? 'Hablar' : f === 'si' ? 'Mantén y habla' : f === 'pedido' ? 'Esperando…' : f === 'recibido' ? 'Aceptar y hablar' : 'Hablar', () => { if (!real) return toast(`${a.name} es un vecino simulado: solo contesta por chat`); if (f === 'si' || f === 'pedido') return; ask(a); if (friends.get(a.id) === 'pedido') toast(`Has pedido hablar a ${a.name}. Cuando acepte, mantén pulsado Hablar.`); drawSel(); }, 'mic');
+    if (real && f === 'si') b.onpointerdown = e => { e.preventDefault(); if (dist(a) > CFG.hear) return toast(`${a.name} está demasiado lejos para oírte`); if (talkOn(a)) b.classList.add('live'); }; b.oncontextmenu = e => e.preventDefault();
+    row('👋', 'Saludar', () => emote('wave', a)); row('🕺', 'Gestos y bailes', () => { selPage = 'gestos'; drawSel(); }); if (real) row('🚫', 'Bloquear', () => block(a), 'low');
+  }
+  $('pmlist').replaceChildren(...out);
+}
+$('pmx').onclick = () => select(null); $('pmback').onclick = () => { selPage = ''; drawSel(); }; addEventListener('pointerup', () => $$('.mic.live').forEach(b => b.classList.remove('live')));
+// Quién está debajo del dedo: el muñeco o su nombre
+function personAt(x, y) {
+  let b = null, best = 1e9; for (const a of [...peers.values(), ...(inside ? [] : bots), me]) {
+    if (a.tag.hidden) continue; const t = a.tag.getBoundingClientRect(), g = inside && room.guests.get(a === me ? 'me' : a.id), q = inside ? g && room.screen(g, .8) : proj(a.x - P.x, a.y - P.y, SCALE * (a.big ? .4 : .85)), top = inside ? g && room.screen(g, 1.6) : proj(a.x - P.x, a.y - P.y, SCALE * (a.big ? .8 : 1.7)); if (!q || !top) continue;
+    const d = Math.hypot(q[0] - x, q[1] - y), hit = d < Math.max(24, Math.hypot(top[0] - q[0], top[1] - q[1]) * 1.15) || x > t.left - 4 && x < t.right + 4 && y > t.top - 4 && y < t.bottom + 4; const w = d + (a === me ? 40 : 0); if (hit && w < best) { best = w; b = a; }
+  } return b;
+}
+
+// ---------- Móvil ----------
+const APPS = [['📷', 'Cámara'], ['🖼️', 'Fotos'], ['🗺️', 'Mapas'], ['🎵', 'Música'], ['🎬', 'Vídeos'], ['🎮', 'Juegos'], ['👥', 'Amigos'], ['🎉', 'Planes'], ['📅', 'Calendario'], ['⛅', 'Tiempo'], ['⏰', 'Reloj'], ['📝', 'Notas'], ['💳', 'Banco'], ['🛍️', 'Compras'], ['🍔', 'Comida'], ['⚙️', 'Ajustes']], DOCK = [['📞', 'Teléfono'], ['💬', 'Mensajes'], ['🌐', 'Internet'], ['✉️', 'Correo']];
+const TINT = ['#3b4252', '#f7f5f0', '#7ee0a1', '#ff5c8a', '#1d1d24', '#8a6be0', '#9cc3e6', '#ffd166', '#f7f5f0', '#4aa3ff', '#1d1d24', '#ffe45c', '#0f7a55', '#ff8a5c', '#ffb347', '#8b8f98', '#37d067', '#37d067', '#4aa3ff', '#f7f5f0'];
+function openApp(icon, name, tint) { const t = $('telapp'); t.replaceChildren(el('i', '', icon), el('b', '', name), el('span', '', 'Muy pronto')); t.style.setProperty('--tint', tint); t.hidden = false; $('telhome').inert = true; }
+[...APPS, ...DOCK].forEach(([icon, name], i) => { const b = el('button'), s = el('i', '', icon); b.type = 'button'; b.setAttribute('aria-label', name); s.style.setProperty('--tint', TINT[i]); b.append(s); if (i < APPS.length) b.append(el('span', '', name)); b.onclick = () => openApp(icon, name, TINT[i]); $(i < APPS.length ? 'apps' : 'dock').append(b); });
+let telT; const telClock = () => { const n = new Date(); $('telh').textContent = n.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); $('telday').textContent = n.toLocaleDateString('es-ES', { weekday: 'long' }); $('telnum').textContent = n.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }); };
+function phone(on) { if (on) { select(null); telClock(); } clearInterval(telT); if (on) telT = setInterval(telClock, 5000); me.phone = on; $('tel').hidden = !on; $('telapp').hidden = true; $('telhome').inert = false; document.body.classList.toggle('tel', on); netT = 0; }
+$('telb').onclick = () => phone($('tel').hidden); $('telline').onclick = () => $('telapp').hidden ? phone(false) : ($('telapp').hidden = true, $('telhome').inert = false); $('tel').onclick = e => e.target === $('tel') && phone(false);
 const logMsg = (who, t, c = '') => { const d = el('div', c); if (who) d.append(el('b', '', who)); d.append(t); $('log').append(d); while ($('log').children.length > 80) $('log').firstChild.remove(); $('log').scrollTop = 1e6; };
 function chat(a) { talk = a || null; show('chat'); chatUi(); if (!$('log').children.length) logMsg('', 'Aquí hablas con quien te haya aceptado y esté a menos de 300 m.', 'sys'); }
 function chatUi() { // con un jugador real hay que pedir permiso antes de escribir
-  const a = talk, real = a?.kind === 'peer', f = real && friends.get(a.id), shut = real && f !== 'si'; $('chatwho').textContent = a ? a.name : 'Chat cercano'; $('mute').hidden = !real; $('say').hidden = shut; $('req').hidden = !shut;
+  const a = talk, real = a?.kind === 'peer', f = real && friends.get(a.id), shut = real && f !== 'si'; $('chatwho').textContent = a ? a.name : 'Chat cercano'; $('say').hidden = shut; $('req').hidden = !shut;
   if (shut) { $('req').disabled = f === 'pedido'; $('req').textContent = f === 'pedido' ? `Esperando a que ${a.name} acepte…` : f === 'recibido' ? `Aceptar y hablar con ${a.name}` : `Pedir hablar con ${a.name}`; }
 }
-$('mute').onclick = () => talk && block(talk); $('req').onclick = () => talk && ask(talk); $('who').onclick = () => show('people'); $('unblock').onclick = () => { S.blocked = []; net?.blocked.clear(); save(); netText(); };
+$('req').onclick = () => talk && ask(talk); $('who').onclick = () => show('people'); $('unblock').onclick = () => { S.blocked = []; net?.blocked.clear(); save(); netText(); };
 const nearest = () => { if (inside) return [...peers.values()].find(a => a.l === inside.q.key) || null; let b = null, d = CFG.near; for (const a of [...peers.values(), ...bots]) { const e = dist(a); if (e < d) { d = e; b = a; } } return b; };
-$('chatb').onclick = () => chat(nearest()); $('near').onclick = () => chat(nearest());
 $('say').onsubmit = e => {
   e.preventDefault(); const t = $('msg').value.trim(); if (!t) return; $('msg').value = ''; me.say(t); logMsg('Tú', t, 'mine'); const to = talk?.kind === 'peer' ? [talk] : talk ? [] : mates(); for (const m of to) net?.to(m.id, 'c', { t });
   if (talk?.kind === 'peer') { if (dist(talk) > CFG.hear) logMsg('', `${talk.name} está demasiado lejos para leerte. Acércate a menos de 300 m.`, 'sys'); return; } if (to.length) return;
@@ -402,7 +447,7 @@ $('say').onsubmit = e => {
 const J = { x: 0, y: 0 }, keys = {}; let sid = null;
 const st = $('stick'); const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } J.x = x; J.y = -y; $('knob').style.transform = `translate(${x * 40}px,${y * 40}px)`; };
 st.onpointerdown = e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); }; st.onpointermove = e => e.pointerId === sid && mv(e); st.onpointerup = st.onpointercancel = () => { sid = null; J.x = J.y = 0; $('knob').style.transform = ''; };
-addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (!/INPUT/.test(e.target.tagName) && mode === 'play' && /^[+-]$/.test(e.key)) zoomBy(e.key === '+' ? .4 : -.4); if (e.key === 'Escape') { if (open && open !== 'start') show(''); else if (inside) leaveVenue(); } }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (!/INPUT/.test(e.target.tagName) && mode === 'play' && /^[+-]$/.test(e.key)) zoomBy(e.key === '+' ? .4 : -.4); if (e.key === 'Escape') { if (!$('tel').hidden) phone(false); else if (sel) select(null); else if (open && open !== 'start') show(''); else if (inside) leaveVenue(); } }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 const locate = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, timeout: 12000 }) : no());
 const view = { pp: CFG.tilt, b: 0, p: CFG.tilt, z: null, dz: 0 }, pts = new Map(); let pinch = 0, dragT = 0;
 const mapEl = $('map');
@@ -416,7 +461,7 @@ mapEl.onpointermove = e => {
   if (n === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), w = Math.atan2(b[1] - a[1], b[0] - a[0]) * 57.2958; if (pinch) { zoomBy(Math.log2(d / pinch) * 1.4); turnBy(-turn(twist, w), dy * -.12); } pinch = d; twist = w; }
 };
 const recenter = () => { view.b = view.b + turn(view.b, P.h); view.p = CFG.tilt; view.dz = 0; }; $('recam').onclick = recenter;
-mapEl.onpointerup = mapEl.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && tap && mode === 'play' && !open && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 8 && performance.now() - tap[2] < 400) tapVenue(e.clientX, e.clientY); tap = null; };
+mapEl.onpointerup = mapEl.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && tap && mode === 'play' && !open && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 8 && performance.now() - tap[2] < 400) { const a = personAt(e.clientX, e.clientY); if (a && a !== me) select(a); else if (!tapVenue(e.clientX, e.clientY)) select(a); } tap = null; };
 mapEl.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'play') zoomBy(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -600, 600) * .0035); }, { passive: false }); mapEl.oncontextmenu = e => e.preventDefault();
 
 // ---------- Bucle ----------
@@ -474,30 +519,30 @@ function step(dt, now) {
     map.jumpTo({ center: toLL(P.x, P.y), elevation: view.e, zoom: view.z, bearing: view.b, pitch: view.pp, padding: { top: pad.t, bottom: Math.min(pad.b, h * .8), left: wideS && open ? 460 : 0, right: 0 } });
     me.place(P.x, P.y, play && open !== 'shop'); for (const a of [...bots, ...peers.values()]) a.place(P.x, P.y, play && open !== 'shop');
     $('recam').hidden = !play || !!open || Math.abs(view.dz) < .4 && Math.abs(view.p - CFG.tilt) < 8 && Math.abs(turn(view.b, P.h)) < 100;
-    const b = play && !open && nearest(); $('near').hidden = !b; if (b) $('near').textContent = 'Hablar con ' + b.name;
-    if (now - venT > 250) { venT = now; const q = nearVenue(); if (q !== venue) { venue = q; if (q) $('enter').textContent = 'Entrar en ' + q.name; } } $('enter').hidden = !play || !!open || !venue;
+    if (now - venT > 250) { venT = now; const q = nearVenue(); if (q !== venue) { venue = q; if (q && !hinted && !open) { hinted = true; toast(`Toca el icono de ${q.name} para entrar`); } } }
   }
-  if (play && net) netTick(now);
+  if (play && net) netTick(now); hudTick(now);
   if (play && now - saveT > 3000) { saveT = now; const q = toLL(P.x, P.y); S.pos = [q.lng, q.lat]; save(); if (S.day && !S.day.id.startsWith(today())) newDay(); }
 }
 
 // ---------- Bares, discotecas y restaurantes por dentro ----------
-let inside = null, room = null, venue = null, venT = 0; const KINDS = { bar: 'Bar', disco: 'Discoteca', resto: 'Restaurante' }, away = q => Math.hypot(q.x - P.x, q.y - P.y);
+let inside = null, room = null, hinted = false, venue = null, venT = 0; const KINDS = { bar: 'Bar', disco: 'Discoteca', resto: 'Restaurante' }, away = q => Math.hypot(q.x - P.x, q.y - P.y);
 const nearVenue = () => { let b = null, d = CFG.enter; for (const q of streets.venues.values()) { const e = away(q); if (e < d) { d = e; b = q; } } return b; };
 function tapVenue(x, y) { // tocar en el mapa el icono de un local
-  if (!map.getLayer('venues')) return; for (const f of map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: ['venues'] })) {
+  if (!map.getLayer('venues')) return false; for (const f of map.queryRenderedFeatures([[x - 16, y - 16], [x + 16, y + 16]], { layers: ['venues'] })) {
     const n = f.properties['name:es'] || f.properties.name, [a, b] = toM(...f.geometry.coordinates), q = [...streets.venues.values()].find(q => q.name === n && Math.hypot(q.x - a, q.y - b) < 25); if (!q) continue;
-    return away(q) < CFG.enter * 1.5 ? enterVenue(q) : toast(`${q.name} está a ${metres(away(q))}. Acércate para entrar.`);
-  }
+    away(q) < CFG.enter * 1.5 ? enterVenue(q) : toast(`${q.name} está a ${metres(away(q))}. Acércate para entrar.`); return true;
+  } return false;
 }
 function enterVenue(q) {
+  select(null); phone(false); hinted = true;
   room ||= new Venue($('venue')); room.open(q.kind, q.name, q.key); P.v = me.v = P.t = 0; P.emote = me.emote = ''; const v = room; inside = { q, v, o: '', on: 0 }; for (const a of peers.values()) a.label(); syncRoom(true);
   inside.me = v.guest('me', S.look, -1); const pal = [...peers.values()].map(a => v.guests.get(a.id)).filter(g => g && !v.seats[g.seat]?.dance)[0]; v.go(inside.me, v.freeSeat(false, inside.me, pal && [pal.x, pal.z]));   // al lado de quien ya esté dentro
   v.az = .55; v.el = .5; v.focus = null; inside.me.done = m => { inside.o = ''; netT = 0; toast(m.s === 'plato' ? '¡Qué rico! ¿Pides algo más?' : 'Vaso vacío. ¿Otra ronda?'); };
   $('venue').hidden = $('vpanel').hidden = false; document.body.classList.add('inside'); $('vname').textContent = q.name; $('vsub').textContent = KINDS[q.kind] + ' · toca otro sitio para cambiarte'; goal.hidden = true; for (const b of bots) b.tag.hidden = true;
   $('vmenu').replaceChildren(...v.menu.map(m => { const b = el('button'), s = el('span'); b.type = 'button'; if (m.p) s.append(el('i', 'coin'), String(m.p)); else s.append('Gratis'); b.append(el('b', '', m.n), s); b.onclick = () => orderItem(m); return b; })); $('vmenu').scrollLeft = 0; danceBtn(); netT = 0;
 }
-function leaveVenue() { inside = null; room.close(); $('venue').hidden = $('vpanel').hidden = true; document.body.classList.remove('inside'); for (const a of peers.values()) a.label(); netT = 0; venue = null; venT = 0; }
+function leaveVenue() { select(null); inside = null; room.close(); $('venue').hidden = $('vpanel').hidden = true; document.body.classList.remove('inside'); for (const a of peers.values()) a.label(); netT = 0; venue = null; venT = 0; }
 function orderItem(m) {
   const g = inside.me, v = inside.v; if (g.order) return toast('Ya viene lo que has pedido'); if (S.coins < m.p) return toast(`Te faltan ${m.p - S.coins} monedas`);
   if (v.seats[g.seat].dance) sit(false); S.coins -= m.p; save(); drawQuest(); v.order(g, m); inside.o = m.id; inside.on++; netT = 0; toast(m.p ? `${m.n}: ahora te lo traen` : 'Marchando un vaso de agua');
@@ -508,23 +553,28 @@ function syncRoom(now) { // los jugadores reales que están en el mismo local
   const { v, q } = inside; for (const a of peers.values()) {
     const g = v.guests.get(a.id); if (a.l !== q.key) { if (g) v.leave(a.id); continue; } const k = JSON.stringify(a.look), s = a.s % v.seats.length; let h = g;
     if (!g || g.key !== k) { if (g) v.leave(a.id); h = v.guest(a.id, a.look, s, now || !!g); a.fresh = !!a.o; } else if (g.seat !== s) v.go(g, s);
-    if (a.fresh) { a.fresh = false; if (a.o && !v.seats[s].dance) v.order(h, a.o); }
+    h.phone = a.phone; if (a.fresh) { a.fresh = false; if (a.o && !v.seats[s].dance) v.order(h, a.o); }
     if (inside.me && s === inside.me.seat && a.id < net.id) sit(!!v.seats[s].dance);   // si dos eligen el mismo sitio a la vez, uno se cambia
   }
   for (const id of v.guests.keys()) if (id !== 'me' && !id.startsWith('sim') && !peers.has(id)) v.leave(id);
 }
-function stepInside(dt, now) {
-  const { v } = inside; syncRoom(); if (inside.me.key !== JSON.stringify(S.look)) v.redress(inside.me, S.look); v.pad = open ? (innerWidth < 900 ? $(open)?.offsetHeight || 0 : 0) : innerWidth < 900 ? $('vpanel').offsetHeight : 0; v.tick(dt);
-  for (const a of [me, ...peers.values()]) { const g = v.guests.get(a === me ? 'me' : a.id), q = g && v.screen(g); a.tag.hidden = !q; if (q) { a.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; a.tag.style.zIndex = 500; } }
-  if (net) netTick(now); $('enter').hidden = $('near').hidden = $('recam').hidden = true;
+let hudT = 0, selF = ''; function hudTick(now) { // menú de persona y botón de voz al día
+  if (now - hudT < 400) return; hudT = now; $('voice').hidden = mates().length < 2;   // con una sola persona se habla desde su menú
+  if (!sel) return;
+  if (sel !== me && (sel.kind === 'peer' && !peers.has(sel.id) || dist(sel) > CFG.hear)) return select(null); const f = friends.get(sel.id) + sel.name; if (f !== selF) { selF = f; if (!talking) drawSel(); }
 }
-$('enter').onclick = () => venue && enterVenue(venue); $('vout').onclick = leaveVenue;
+function stepInside(dt, now) {
+  const { v } = inside; syncRoom(); if (inside.me.key !== JSON.stringify(S.look)) v.redress(inside.me, S.look); inside.me.phone = me.phone; v.pad = open ? (innerWidth < 900 ? $(open)?.offsetHeight || 0 : 0) : innerWidth < 900 ? $('vpanel').offsetHeight : 0; v.tick(dt);
+  for (const a of [me, ...peers.values()]) { const g = v.guests.get(a === me ? 'me' : a.id), q = g && v.screen(g); a.tag.hidden = !q; if (q) { a.tag.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; a.tag.style.zIndex = 500; } }
+  if (net) netTick(now); $('recam').hidden = true; hudTick(now);
+}
+$('vout').onclick = leaveVenue;
 { const c = $('venue'), at = new Map(); let gap = 0, t0 = null;
   c.onpointerdown = e => { t0 = at.size ? null : [e.clientX, e.clientY]; at.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); };
   c.onpointermove = e => { const p = at.get(e.pointerId); if (!p || !inside) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; at.set(e.pointerId, [e.clientX, e.clientY]); if (at.size === 1) return room.turn(dx, dy); const [a, b] = [...at.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) room.zoomBy(d / gap); gap = d; };
   c.onpointerup = c.onpointercancel = e => {
     at.delete(e.pointerId); gap = 0; if (!t0 || !inside || e.type !== 'pointerup' || open || Math.hypot(e.clientX - t0[0], e.clientY - t0[1]) > 8) return;
-    for (const a of peers.values()) { const g = room.guests.get(a.id), q = g && room.screen(g, .8); if (q && Math.hypot(q[0] - e.clientX, q[1] - e.clientY) < 34) return chat(a); }   // tocar a un jugador real abre el chat con él
+    const a = personAt(e.clientX, e.clientY); if (a) return select(a); if (sel) return select(null);
     const f = room.pick(e.clientX, e.clientY); if (!f) return; const near = room.seats.map((s, i) => [Math.hypot(s.x - f[0], s.z - f[1]), s]).sort((a, b) => a[0] - b[0])[0]; if (near[0] < 1.3) sit(!!near[1].dance, f);
   };
   c.addEventListener('wheel', e => { e.preventDefault(); if (inside) room.zoomBy(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -300, 300) * .0015)); }, { passive: false });

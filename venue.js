@@ -1,5 +1,5 @@
 // Interiores de bares, discotecas y restaurantes. Cada local tiene siempre el mismo aspecto, sacado de su nombre y su sitio.
-import { T, person, animate, randomLook, mat, cyl, box, sph, add } from './avatars.js?v=9';
+import { T, person, animate, randomLook, mat, cyl, box, sph, add } from './avatars.js?v=10';
 
 export const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'disco', restaurant: 'resto', food_court: 'resto' };
 // Carta: [nombre, precio en monedas, forma, color, color 2]
@@ -122,7 +122,7 @@ export class Venue {
         if (m.s !== 'plato') { const held = sip > .04; if (held !== g.held) { g.held = held; if (held) { u.hR.add(i); i.position.set(-.05, -.08, -.09); i.rotation.set(1.6, 0, 0); i.scale.setScalar(1); } else { this.sc.add(i); i.position.set(s.ix, s.iy, s.iz); i.rotation.set(0, 0, 0); i.scale.setScalar(1.25); } } const l = i.userData.liq; if (m.s !== 'taza') l.scale.y = Math.max(.02, left); else l.visible = left > .1; } else i.userData.food.children.forEach((e, k) => e.visible = k < Math.ceil(left * 9));
         if (n >= 6) { if (g.loop) g.eat = 0; else { this.drop(g); g.held = false; g.emote = 'wave'; g.until = this.t + 1.6; g.done?.(m); } }
       }
-      const dance = here && s.dance, em = g.emote && this.t < g.until ? g.emote : dance ? 'dance' : ''; animate(g.p, dt, v, em, here && !dance && g.sat > .3 ? 'silla' : '', sip); const y = here && !dance ? g.sat * (s.y - .36) : here ? .05 : 0; g.p.position.set(g.x, y, g.z); g.p.rotation.y = g.a; g.sh.position.y = .012 - y; g.sh.visible = !here || dance;
+      const dance = here && s.dance, em = g.emote && this.t < g.until ? g.emote : g.phone && !(sip > .04) ? 'movil' : dance ? 'dance' : ''; animate(g.p, dt, v, em, here && !dance && g.sat > .3 ? 'silla' : '', sip); const y = here && !dance ? g.sat * (s.y - .36) : here ? .05 : 0; g.p.position.set(g.x, y, g.z); g.p.rotation.y = g.a; g.sh.position.y = .012 - y; g.sh.visible = !here || dance;
     }
     this.view();
   }
