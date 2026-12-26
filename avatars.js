@@ -2,7 +2,7 @@
 import * as T from './lib/three.module.min.js';
 
 // El muñeco y su ropa están en doll.js
-export * from './doll.js?v=10';
+export * from './doll.js?v=11';
 export const mat = (c, o) => new T.MeshStandardMaterial({ color: c, roughness: .8, ...o });
 const geo = {};
 const g = (k, f) => geo[k] ||= f();
@@ -26,11 +26,8 @@ export function shadow(r) {
 export function vehicle(id) {
   const v = new T.Group(), wheels = [], tyre = mat('#2b1a17'), hub = mat('#e8e4ee'), glass = mat('#a9e3f2'), lamp = mat('#fff3b0', { emissive: '#8a6a10' }), red = mat('#ff3b30', { emissive: '#7a0a05' });
   const wheel = (x, z, r, w = .24) => { const o = new T.Group(); o.position.set(x, r, z); const a = add(o, cyl(r, r, w), tyre); a.rotation.z = Math.PI / 2; const b = add(o, cyl(r * .55, r * .55, w + .03, 6), hub); b.rotation.z = Math.PI / 2; v.add(o); wheels.push(o); };
-  let seat = 0, open = false;
-  if (id === 'patinete') {
-    const m = mat('#0f8fb3'); add(v, box(.34, .1, 1.25), m, 0, .22, 0); const p = add(v, cyl(.04, .04, .86, 10), m, 0, .64, .57); p.rotation.x = -.2; add(v, box(.6, .06, .06), tyre, 0, 1.06, .48);
-    wheel(0, .62, .15, .1); wheel(0, -.62, .15, .1); seat = .27; open = true;
-  } else {
+  const seat = 0, open = false;
+  {
     const c = { utilitario: ['#ffd23f', 1.7, 3.3, .62, 1.75, .34], suv: ['#2f8f63', 1.95, 4.2, .85, 2.5, .44], deportivo: ['#f2553d', 1.95, 4.4, .46, 1.7, .37] }[id];
     if (!c) return null;
     const [col, w, l, h, cab, r] = c, m = mat(col), sport = id === 'deportivo', y = r + h / 2;

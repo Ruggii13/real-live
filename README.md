@@ -23,5 +23,11 @@ Juego en tercera persona sobre el mapa real. Es una web estática: no hay que co
 - Con GPS se empieza a 300-700 m del punto real, siempre con el mismo desvío, y solo se envía la posición del avatar.
 - Al publicar cambios, sube el número `?v=` en `index.html` y en los `import` de `game.js` para que nadie se quede con la versión anterior.
 
+## Juegos
+- `juegos.js`: botón Juegos y partida de «Yo nunca» (sala con QR, predicción de 30 segundos, trago o nada, resumen, frases propias y recuento con títulos). Número de frases por partida, segundos y máximo de jugadores, al principio del archivo.
+- `frases.js`: las frases por temática. Se guardan como piezas que se combinan; para añadir más, basta con ampliar las listas. En la red solo viaja el número de cada frase, salvo las que escriben los jugadores.
+- El código del QR (`?g=...`) es también la clave con la que se cifra la partida: solo la lee quien lo tiene. Dirige el móvil de quien la creó y, si se va, otro toma el relevo.
+- La temática picante solo sale en grupos con QR y si todos confirman que son mayores de 18.
+
 ## Licencias
-Mapa © OpenStreetMap contributors (ODbL), esquema © OpenMapTiles (CC BY 4.0), extracto preparado por over-map/velix. Contorno de España: es-atlas (MIT), datos del IGN. MapLibre GL JS (BSD-3-Clause), three.js (MIT).
+Mapa © OpenStreetMap contributors (ODbL), esquema © OpenMapTiles (CC BY 4.0), extracto preparado por over-map/velix. Contorno de España: es-atlas (MIT), datos del IGN. MapLibre GL JS (BSD-3-Clause), three.js (MIT), qrcode-generator de Kazuhiko Arase (MIT).

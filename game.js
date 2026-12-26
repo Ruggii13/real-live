@@ -1,7 +1,8 @@
-import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR, COLORS, TOPS, OVERS, LOWS, SHOES, HATS, EXTRAS, STYLES, FACES, OUTFITS, FULL, LOOK0, GESTURES, cleanLook } from './avatars.js?v=10';
-import { Streets, ROADW, nearestTown } from './streets.js?v=10';
-import { Net } from './net.js?v=10';
-import { Venue, itemOf } from './venue.js?v=10';
+import { T, person, animate, vehicle, shadow, coinMesh, beacon, SKIN, HAIR, COLORS, TOPS, OVERS, LOWS, SHOES, HATS, EXTRAS, STYLES, FACES, OUTFITS, FULL, LOOK0, GESTURES, cleanLook } from './avatars.js?v=11';
+import { Streets, ROADW, nearestTown } from './streets.js?v=11';
+import { Net } from './net.js?v=11';
+import { Juegos } from './juegos.js?v=11';
+import { Venue, itemOf } from './venue.js?v=11';
 
 const $ = i => document.getElementById(i), $$ = q => [...document.querySelectorAll(q)];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -11,9 +12,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turn = (a, b) => ((b - a
 const json = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
 
 // ---------- Ajustes del juego: aquí se cambia el equilibrio ----------
-const CFG = { walk: 20, near: 32, hear: 300, coin: 5, coinReach: 11, visitReach: 60, enter: 40, size: 21, zoom: 17.4, car: .28, tilt: 38, speeds: { patinete: 32, utilitario: 44, suv: 48, deportivo: 62 } };   // size: alto del avatar en píxeles
+const CFG = { walk: 20, near: 32, hear: 300, coin: 5, coinReach: 11, visitReach: 60, enter: 40, size: 21, zoom: 17.4, car: .28, tilt: 38, speeds: { utilitario: 44, suv: 48, deportivo: 62 } };   // size: alto del avatar en píxeles
 const LIVE_TILES = 'https://tiles.openfreemap.org/planet';   // mapa de toda España, gratuito y sin clave
-const CARS = [['', 'A pie', 0], ['patinete', 'Patinete', 300], ['utilitario', 'Utilitario', 700], ['suv', 'Todoterreno', 1400], ['deportivo', 'Deportivo', 2600]];
+const CARS = [['', 'A pie', 0], ['utilitario', 'Utilitario', 700], ['suv', 'Todoterreno', 1400], ['deportivo', 'Deportivo', 2600]];
 // Pestaña: [clave en el aspecto, prendas, clave del color, encuadre de la miniatura]
 const SHOP = { Conjuntos: 0, Arriba: ['top', TOPS, 'topC', 'torso'], Chaquetas: ['over', OVERS, 'overC', 'torso'], Abajo: ['low', LOWS, 'lowC', 'piernas'], Calzado: ['shoe', SHOES, 'shoeC', 'pies'], 'Pelo y cara': 0, Cabeza: ['hat', HATS, '', 'cara'], Complementos: ['extra', EXTRAS, '', 'busto'], Vehículos: 0 };
 const wear = (name, o) => ({ ...LOOK0, over: '', hat: '', extra: '', ...OUTFITS.find(q => q[0] === name)[2], ...o });
@@ -33,6 +34,8 @@ if (!S.look?.top) { // partidas anteriores al armario nuevo: se conserva lo comp
   if (S.pre > 3) S.pre += 4; if (S.owned.includes('shirt:traje')) S.owned.push('top:corbata', 'over:blazer', 'low:vestir'); S.owned = S.owned.filter(k => !/^(shirt|pants):/.test(k));
 }
 S.look = cleanLook(S.look);
+if (S.owned.includes('car:patinete')) { S.owned = S.owned.filter(k => k !== 'car:patinete'); S.coins += 300; }   // el patinete ya no existe: se devuelve lo que costó
+if (S.car && !CARS.some(c => c[0] === S.car)) { S.car = ''; S.riding = false; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
@@ -125,7 +128,7 @@ class Actor {
   label() { const q = this.l && !inside && streets.venues.get(this.l); this.lab.textContent = this.name + (this.kind === 'bot' ? ' · simulado' : q ? ' · en ' + q.name : ''); }
   dress(look, car) {
     this.key = JSON.stringify(look) + car; this.look = look; this.car = car; this.g.clear();
-    this.p = person(look); this.g.add(shadow(car && car !== 'patinete' ? 1.7 : .5), this.p); this.c = vehicle(car);
+    this.p = person(look); this.g.add(shadow(car ? 1.7 : .5), this.p); this.c = vehicle(car);
     if (this.c) { this.g.add(this.c); const u = this.c.userData; this.p.visible = u.open; this.p.position.y = u.seat; this.big = !u.open; } else this.big = false;
   }
   say(t, s = 6.5) { this.said.textContent = t; this.said.hidden = false; clearTimeout(this.st); this.st = setTimeout(() => this.said.hidden = true, s * 1000); }
@@ -211,7 +214,7 @@ function botAnswer(b, t) {
   const pick = (...a) => a[Math.random() * a.length | 0];
   if (/hola|buenas|hey|qué tal|que tal/.test(s)) return pick(`¡Hola, ${S.name}! ¿Dando una vuelta por ${home.name}?`, `¡Buenas, ${S.name}! Hoy hay muchas monedas por aquí.`);
   if (/misi|hacer|ayuda/.test(s)) return m ? `Te queda "${m.t}". Sigue la flecha de arriba si es un lugar.` : 'Ya has terminado las misiones de hoy. Vuelve mañana y no pierdas la racha.';
-  if (/coche|moto|patinete|tienda|ropa/.test(s)) return 'En la tienda hay un patinete por 300 monedas. Con dos o tres misiones lo tienes.';
+  if (/coche|moto|tienda|ropa/.test(s)) return 'En la tienda tienes ropa y coches. El utilitario cuesta 700 monedas.';
   if (/moned|dinero/.test(s)) return 'Las monedas están en las calles. Pasa por encima y son tuyas.';
   if (/bail/.test(s)) { b.emote = 'dance'; b.until = performance.now() + 4000; return '¡Venga, a bailar!'; }
   if (/adi|luego|chao/.test(s)) return pick('¡Hasta luego!', 'Nos vemos por el barrio.');
@@ -234,7 +237,7 @@ function connect() {
       a.seen = a.at = performance.now(); a.tx = x; a.ty = y; a.th = num(d.h); a.v = clamp(num(d.v), 0, 70); const n = str(d.n, 16) || 'Jugador'; a.name = n;
       if (d.e && d.et !== a.et) { a.et = d.et; a.emote = typeof d.e === 'string' && Object.hasOwn(GESTURES, d.e) ? d.e : ''; const G = GESTURES[a.emote]; a.until = performance.now() + (G ? G[3] * 1000 : 0); inside?.v.emote(id, a.emote, G?.[3]);
         if (G && dist(a) < 120) { if (G[4]) a.say(G[4], G[3]); sfx(a.emote, dist(a)); if (d.g === net.id && !slow(a, 'gesT', 6000)) toast(`${a.name} te dedica: ${G[0]} ${G[1]}`); } }
-      a.phone = !!d.m;
+      a.phone = !!d.m; const j = Array.isArray(d.j) && /^[\w-]{22}$/.test(d.j[0]) ? [d.j[0], clamp(num(d.j[1]) | 0, 1, 20)] : null; if (j && !a.j && dist(a) < 60 && !slow(a, 'jT', 30000)) toast(`${n} ha abierto una partida de Yo nunca. Entra en Juegos para unirte.`); if (!!j !== !!a.j || j?.[1] !== a.j?.[1]) { a.j = j; juegos.pinta(); } a.j = j;
       a.l = str(d.l, 12); a.s = clamp(num(d.s) | 0, 0, 99); const o = str(d.o, 12) + num(d.on); if (o !== a.ok) { a.ok = o; a.o = itemOf(str(d.o, 12)) || null; a.fresh = true; } if (a.l !== a.was || n !== a.shown) { a.was = a.l; a.shown = n; a.label(); }
       if (a.key !== JSON.stringify(look) + car) a.dress(look, car);
     },
@@ -278,7 +281,7 @@ setInterval(() => { if (document.hidden && net && mode !== 'start') { P.v = 0; n
 addEventListener('pagehide', () => net?.cast({ x: 1 }));
 const placeLink = () => { const q = toLL(P.x, P.y); return `${location.origin}${location.pathname}?ir=${q.lng.toFixed(3)},${q.lat.toFixed(3)}`; };
 $('invite').onclick = async () => { const url = placeLink(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: 'Real Live', text: 'Te espero en Real Live', url }); await navigator.clipboard.writeText(url); toast('Enlace copiado. Quien lo abra aparecerá a tu lado.'); } catch (e) { if (e?.name !== 'AbortError') prompt('Copia este enlace:', url); } };
-function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0, ...(P.emote && P.to ? { g: P.to } : {}), ...(me.phone ? { m: 1 } : {}), ...(inside ? { l: inside.q.key, s: inside.me.seat, o: inside.o, on: inside.on } : {}) }); }
+function sendState() { const q = toLL(P.x, P.y); net.cast({ n: S.name, lng: +q.lng.toFixed(6), lat: +q.lat.toFixed(6), h: Math.round(P.h), v: +P.v.toFixed(1), look: S.look, car: S.riding ? S.car : '', e: P.emote, et: P.until | 0, ...(P.emote && P.to ? { g: P.to } : {}), ...(me.phone ? { m: 1 } : {}), ...(juegos.abierta() ? { j: juegos.abierta() } : {}), ...(inside ? { l: inside.q.key, s: inside.me.seat, o: inside.o, on: inside.on } : {}) }); }
 
 // ---------- Voz de proximidad: pulsar y mantener ----------
 let ac, mic, micOn = false, talking = false, out = [];
@@ -382,7 +385,7 @@ $('ride').onclick = () => { S.riding = !S.riding; me.dress({ ...S.look }, S.ridi
 // ---------- Paneles ----------
 let open = '', mode = 'start', talk = null, tt;
 const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 3200); };
-function show(id) { open = id; if (id) { select(null); phone(false); } $$('.sheet').forEach(s => s.classList.toggle('open', s.id === id)); document.body.classList.toggle('busy', !!id && id !== 'start'); document.body.classList.toggle('intro', id === 'start'); if (id === 'missions') drawMissions(); if (id === 'shop') drawShop(); if (id === 'settings') drawSettings(); if (id === 'people') { drawPeople(); } if (!id) talk = null; }
+function show(id) { open = id; if (id) { select(null); phone(false); } $$('.sheet').forEach(s => s.classList.toggle('open', s.id === id)); document.body.classList.toggle('busy', !!id && id !== 'start'); document.body.classList.toggle('intro', id === 'start'); if (id === 'missions') drawMissions(); if (id === 'shop') drawShop(); if (id === 'settings') drawSettings(); if (id === 'people') { drawPeople(); } if (id === 'juego') juegos.pinta(); if (!id) talk = null; }
 $$('.x').forEach(b => b.onclick = () => show(''));
 $$('[data-open]').forEach(b => b.onclick = () => b.dataset.open === 'overview' ? overview(true) : show(b.dataset.open));
 $('wallet').onclick = () => show('shop'); $('quest').onclick = () => show('missions');
@@ -447,7 +450,7 @@ $('say').onsubmit = e => {
 const J = { x: 0, y: 0 }, keys = {}; let sid = null;
 const st = $('stick'); const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } J.x = x; J.y = -y; $('knob').style.transform = `translate(${x * 40}px,${y * 40}px)`; };
 st.onpointerdown = e => { sid = e.pointerId; st.setPointerCapture(sid); mv(e); }; st.onpointermove = e => e.pointerId === sid && mv(e); st.onpointerup = st.onpointercancel = () => { sid = null; J.x = J.y = 0; $('knob').style.transform = ''; };
-addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (!/INPUT/.test(e.target.tagName) && mode === 'play' && /^[+-]$/.test(e.key)) zoomBy(e.key === '+' ? .4 : -.4); if (e.key === 'Escape') { if (!$('tel').hidden) phone(false); else if (sel) select(null); else if (open && open !== 'start') show(''); else if (inside) leaveVenue(); } }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+addEventListener('keydown', e => { if (!/INPUT/.test(e.target.tagName)) keys[e.key.toLowerCase()] = 1; if (!/INPUT/.test(e.target.tagName) && mode === 'play' && /^[+-]$/.test(e.key)) zoomBy(e.key === '+' ? .4 : -.4); if (e.key === 'Escape') { if (!$('tel').hidden) phone(false); else if (sel) select(null); else if (open === 'juego') juegos.ocultar(); else if (open && open !== 'start') show(''); else if (inside) leaveVenue(); } }); addEventListener('keyup', e => delete keys[e.key.toLowerCase()]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 const locate = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, timeout: 12000 }) : no());
 const view = { pp: CFG.tilt, b: 0, p: CFG.tilt, z: null, dz: 0 }, pts = new Map(); let pinch = 0, dragT = 0;
 const mapEl = $('map');
@@ -475,7 +478,7 @@ function move(dt) {
   P.t = (P.t || 0) + (sp - (P.t || 0)) * (1 - Math.exp(-dt * 9)); if (P.t < .05) P.t = 0;   // arranca y frena sin tirones
   if (sp) { const a = Math.atan2(jx, jy) + view.b / 57.2958; P.dx = Math.sin(a); P.dy = Math.cos(a); P.emote = me.emote = ''; }
   if (P.t && P.dx != null) {
-    const wheels = S.riding && S.car !== 'patinete';   // los coches van por la calzada; a pie y en patinete se va por donde se quiera
+    const wheels = S.riding;   // los coches van por la calzada; a pie se va por donde se quiera
     if (wheels && !streets.edge) { const q = streets.snap(N.x, N.y); if (q && q.d < 60) { N.x = q.x; N.y = q.y; streets.edge = q.e; } else { S.riding = false; me.dress({ ...S.look }, ''); rideBtn(); toast('Acércate a una calle para conducir'); return; } }
     const q = streets[wheels ? 'walk' : 'roam'](N.x, N.y, P.dx, P.dy, P.t * dt), R = S.radius * 1000;
     if (Math.hypot(q.x, q.y) <= R || Math.hypot(q.x, q.y) < Math.hypot(N.x, N.y)) { N.x = q.x; N.y = q.y; } else { P.t = 0; if (performance.now() - edgeT > 6000) { edgeT = performance.now(); toast(`Has llegado al límite de ${String(S.radius).replace('.', ',')} km`); } }
@@ -644,9 +647,15 @@ $('play').onclick = async () => {
   if (!bots.length) makeBots(); showPois(); await newDay(); gridAt = null; $('play').disabled = false; mode = 'play'; show(''); P.h = view.b; me.dress({ ...S.look }, S.riding ? S.car : ''); rideBtn(); me.emote = '';
   save(); connect();
 };
+// ---------- Juegos en grupo ----------
+const juegos = new Juegos({
+  $, el, toast, abrir: () => show('juego'), cerrar: () => show(mode === 'start' ? 'start' : ''), abierto: () => open === 'juego', nombre: () => S.name, ponNombre: n => { S.name = n; $('name').value = n; me.name = n; me.label(); save(); },
+  cerca: () => [...peers.values()].filter(a => a.j && dist(a) < 150).map(a => ({ nombre: a.name, code: a.j[0], n: a.j[1] })), conectado: () => mode === 'play' && !!net, sitio: () => inside?.q.name || '', cambio: () => { netT = 0; }
+});
+$('juegob').onclick = () => juegos.boton();
 { // enlace de invitación: ?ir=longitud,latitud
   const [x, y] = (new URLSearchParams(location.search).get('ir') || '').split(',').map(Number);
   if (Number.isFinite(x) && Number.isFinite(y) && inSpain(x, y)) { history.replaceState(null, '', location.pathname); liveReady.then(() => { if (live) { placed = 'enlace'; $('gps').hidden = true; choose({ name: 'Punto de encuentro', lng: x, lat: y }); toast('Te han invitado. Entra y aparecerás a su lado.'); } else toast('No llega el mapa del punto de encuentro. Prueba a recargar.'); }); }
 }
-liveReady.then(() => { if (live && choice.pack && mode === 'start') choose(cityOf(choice.cid)); else drawSpain(); }); drawSpain(); drawQuest(); show('start'); requestAnimationFrame(frame);
-window.RealLive = { streets, N, enterVenue, get inside() { return inside; }, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, friends, get net() { return net; }, toM, target };
+liveReady.then(() => { if (live && choice.pack && mode === 'start') choose(cityOf(choice.cid)); else drawSpain(); }); drawSpain(); drawQuest(); show('start'); juegos.enlace(); requestAnimationFrame(frame);
+window.RealLive = { juegos, streets, N, enterVenue, get inside() { return inside; }, SCALE: () => SCALE, S, P, J, map, view, step, get bots() { return bots; }, get coins() { return coins; }, get peers() { return peers; }, friends, get net() { return net; }, toM, target };

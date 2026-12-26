@@ -80,3 +80,17 @@ export class Net {
   async to(id, w, d, force) { const k = this.keys.get(id); if (!k || this.blocked.has(id) && !force) return; const b = await seal(k, { m: this.n = Math.max(this.n + 1, Date.now()), w, t: Date.now(), d }), o = new Uint8Array(12 + b.length); o.set(this.id.match(/../g).map(h => parseInt(h, 16))); o.set(b, 12); for (const l of this.links) l.pub(`rl2/u/${id}`, o); }
   close() { this.dead = true; this.cast({ x: 1 }).finally(() => this.links.forEach(l => l.close())); }
 }
+
+// Sala de una partida: solo se lee y se escribe con su código, que viaja en el QR. Funciona sin entrar al mapa
+export class Room {
+  constructor(code, on) { this.code = code; this.links = []; this.start(on); }
+  async start(on) {
+    const h = await sha('real-live|sala|' + this.code); this.topic = 'rl2/g/' + hex(await sha(h)).slice(0, 24); this.key = await C.importKey('raw', h, AES, false, ['encrypt', 'decrypt']); if (this.dead) return; const seen = new Set();
+    const read = async (t, b) => { if (b.length > 9000) return; const d = await unseal(this.key, b); if (!d || typeof d !== 'object' || typeof d.m !== 'string' || seen.has(d.m)) return; seen.add(d.m); if (seen.size > 900) seen.delete(seen.values().next().value); on.message(d); };
+    this.links = (local ? [local] : HOSTS).map(u => new Link(u, new Set([this.topic]), { status: () => on.status(), message: (t, b) => read(t, b).catch(() => {}) }));
+  }
+  get up() { return this.links.some(l => l.up); }
+  async send(d) { if (!this.up) return; const b = await seal(this.key, { ...d, m: hex(crypto.getRandomValues(new Uint8Array(6))) }); for (const l of this.links) l.pub(this.topic, b); }
+  close() { this.dead = true; setTimeout(() => this.links.forEach(l => l.close()), 400); }   // da tiempo a que salga la despedida
+}
+export const newCode = () => b64(crypto.getRandomValues(new Uint8Array(16))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
